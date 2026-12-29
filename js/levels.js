@@ -3,7 +3,11 @@ export const GRID = Object.freeze({ columns: 9, rows: 7 });
 export const LEVELS = Object.freeze([
   {
     name: "First Contact",
-    emitter: { x: 0, y: 5, direction: "right" },
+    emitters: [
+      { x: 0, y: 5, direction: "right" },
+      { x: 0, y: 3, direction: "right" },
+      { x: 8, y: 5, direction: "left" }
+    ],
     receiver: { x: 8, y: 1 },
     mirrors: [
       { x: 3, y: 5, slash: false },
@@ -13,7 +17,11 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Cold Current",
-    emitter: { x: 0, y: 1, direction: "right" },
+    emitters: [
+      { x: 0, y: 1, direction: "right" },
+      { x: 0, y: 3, direction: "right" },
+      { x: 8, y: 3, direction: "left" }
+    ],
     receiver: { x: 8, y: 5 },
     mirrors: [
       { x: 3, y: 1, slash: true },
@@ -23,7 +31,11 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Final Alignment",
-    emitter: { x: 0, y: 3, direction: "right" },
+    emitters: [
+      { x: 0, y: 3, direction: "right" },
+      { x: 0, y: 1, direction: "right" },
+      { x: 8, y: 3, direction: "left" }
+    ],
     receiver: { x: 8, y: 5 },
     mirrors: [
       { x: 2, y: 3, slash: true },
@@ -45,13 +57,17 @@ const REFLECTIONS = Object.freeze({
   backslash: Object.freeze({ right: "down", down: "right", left: "up", up: "left" })
 });
 
-export function traceBeam(level) {
+function levelEmitters(level) {
+  return level.emitters || [level.emitter];
+}
+
+export function traceBeam(level, emitter = levelEmitters(level)[0]) {
   const mirrors = new Map(level.mirrors.map((mirror) => [`${mirror.x},${mirror.y}`, mirror]));
   const cells = [];
   const visited = new Set();
-  let x = level.emitter.x;
-  let y = level.emitter.y;
-  let direction = level.emitter.direction;
+  let x = emitter.x;
+  let y = emitter.y;
+  let direction = emitter.direction;
 
   for (let step = 0; step < GRID.columns * GRID.rows * 4; step += 1) {
     const vector = DIRECTIONS[direction];
@@ -61,7 +77,7 @@ export function traceBeam(level) {
 
     cells.push({ x, y });
     if (x === level.receiver.x && y === level.receiver.y) {
-      return { cells, hit: true };
+      return { cells, hit: true, emitter };
     }
 
     const mirror = mirrors.get(`${x},${y}`);
@@ -73,5 +89,9 @@ export function traceBeam(level) {
     }
   }
 
-  return { cells, hit: false };
+  return { cells, hit: false, emitter };
+}
+
+export function traceBeams(level) {
+  return levelEmitters(level).map((emitter) => traceBeam(level, emitter));
 }

@@ -1,4 +1,4 @@
-import { LEVELS, traceBeam } from "./levels.js";
+import { LEVELS, traceBeams } from "./levels.js";
 import { Player } from "./player.js";
 
 export class Game {
@@ -16,7 +16,8 @@ export class Game {
     this.lastFrameTime = null;
     this.collisionAnnounced = false;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
-    this.beam = traceBeam(this.level);
+    this.beams = traceBeams(this.level);
+    this.beam = this.beams[0];
     this.bindEvents();
     this.updateControls();
     this.updateReadout();
@@ -131,7 +132,8 @@ export class Game {
     this.player = new Player({ x: 1, y: 5 });
     this.collisionAnnounced = false;
     this.state = state;
-    this.beam = traceBeam(this.level);
+    this.beams = traceBeams(this.level);
+    this.beam = this.beams[0];
     this.updateReadout();
     this.updateControls();
   }
@@ -247,7 +249,7 @@ export class Game {
   blockedCells() {
     return [
       ...this.level.mirrors,
-      this.level.emitter,
+      ...this.level.emitters,
       this.level.receiver
     ];
   }
@@ -257,7 +259,8 @@ export class Game {
     this.selectedMirror = index;
     this.level.mirrors[index].slash = !this.level.mirrors[index].slash;
     this.moves += 1;
-    this.beam = traceBeam(this.level);
+    this.beams = traceBeams(this.level);
+    this.beam = this.beams[0];
     this.updateReadout();
     if (this.beam.hit) {
       this.state = "complete";

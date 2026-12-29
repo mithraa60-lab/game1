@@ -8,6 +8,8 @@ const COLORS = {
   blue: "#5887ff",
 };
 
+const BEAM_COLORS = ["#69edff", "#8298ff", "#d397ff"];
+
 export class Renderer {
   constructor(canvas, particleCanvas) {
     this.canvas = canvas;
@@ -91,8 +93,8 @@ export class Renderer {
 
     this.drawRoom(game, time);
     this.drawGrid();
-    this.drawBeam(game.beam, game.state === "complete", time);
-    this.drawEmitter(game.level.emitter);
+    game.beams.forEach((beam, index) => this.drawBeam(beam, game.state === "complete", time, index));
+    game.level.emitters.forEach((emitter, index) => this.drawEmitter(emitter, time, index));
     this.drawReceiver(game.level.receiver, game.state === "complete", time);
     game.level.mirrors.forEach((mirror, index) => this.drawMirror(mirror, index === game.selectedMirror, time));
     this.drawPlayer(game.player, time);
@@ -292,10 +294,12 @@ export class Renderer {
     context.save();
     for (const mote of this.roomMotes) {
       const drift = this.reduceMotion ? 0 : (time * mote.drift) % 1;
-      const x = mote.x * this.width + Math.sin(time * 0.0003 + mote.phase) * 4;
+      const sway = this.reduceMotion ? 0 : Math.sin(time * 0.0003 + mote.phase) * 4;
+      const x = mote.x * this.width + sway;
       const y = ((mote.y + drift) % 1) * floorY;
       if (x > this.layout.left && x < this.layout.left + this.layout.boardWidth) continue;
-      context.fillStyle = `rgba(${accent}, ${0.12 + (Math.sin(time * 0.001 + mote.phase) + 1) * 0.12})`;
+      const alpha = this.reduceMotion ? 0.24 : 0.12 + (Math.sin(time * 0.001 + mote.phase) + 1) * 0.12;
+      context.fillStyle = `rgba(${accent}, ${alpha})`;
       context.beginPath();
       context.arc(x, y, mote.radius, 0, Math.PI * 2);
       context.fill();
@@ -439,42 +443,83 @@ export class Renderer {
     context.restore();
   }
 
-  drawBeam(beam, complete, time) {
+  drawBeam(beam, complete, time, beamIndex) {
     if (!beam || beam.cells.length === 0) return;
     const { left, top, cell } = this.layout;
     const context = this.context;
+    const color = BEAM_COLORS[beamIndex % BEAM_COLORS.length];
+    const motionTime = this.reduceMotion ? 0 : time;
+    const points = [
+      { x: beam.emitter.x, y: beam.emitter.y },
+      ...beam.cells
+    ];
+    const pathLength = (points.length - 1) * cell;
+    const strokePath = () => {
+      context.beginPath();
+      context.moveTo(left + (points[0].x + 0.5) * cell, top + (points[0].y + 0.5) * cell);
+      points.slice(1).forEach((point) => {
+        context.lineTo(left + (point.x + 0.5) * cell, top + (point.y + 0.5) * cell);
+      });
+      context.stroke();
+    };
+
     context.save();
     context.lineCap = "round";
     context.lineJoin = "round";
-    context.strokeStyle = complete ? "rgba(98, 229, 245, 0.22)" : "rgba(88, 135, 255, 0.16)";
-    context.lineWidth = Math.max(5, cell * 0.23);
-    context.beginPath();
-    context.moveTo(left + (beam.cells[0].x + 0.5) * cell, top + (beam.cells[0].y + 0.5) * cell);
-    for (let index = 1; index < beam.cells.length; index += 1) {
-      context.lineTo(left + (beam.cells[index].x + 0.5) * cell, top + (beam.cells[index].y + 0.5) * cell);
-    }
-    context.stroke();
+    context.globalAlpha = complete ? 0.5 : 0.32;
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(9, cell * 0.3);
+    context.shadowColor = color;
+    context.shadowBlur = complete ? 26 : 20;
+    strokePath();
 
-    context.strokeStyle = complete ? COLORS.cyan : COLORS.blue;
-    context.lineWidth = Math.max(1.5, cell * 0.045);
-    context.shadowColor = complete ? COLORS.cyan : COLORS.blue;
-    context.shadowBlur = complete ? 17 : 10;
-    context.setLineDash([cell * 0.18, cell * 0.16]);
-    context.lineDashOffset = -((time / 70) % (cell * 0.34));
-    context.beginPath();
-    context.moveTo(left + (beam.cells[0].x + 0.5) * cell, top + (beam.cells[0].y + 0.5) * cell);
-    beam.cells.slice(1).forEach((point) => {
-      context.lineTo(left + (point.x + 0.5) * cell, top + (point.y + 0.5) * cell);
-    });
-    context.stroke();
+    context.globalAlpha = complete ? 0.72 : 0.48;
+    context.lineWidth = Math.max(4, cell * 0.14);
+    context.shadowBlur = complete ? 19 : 14;
+    strokePath();
+
+    context.globalAlpha = 1;
+    context.strokeStyle = complete ? "#f5ffff" : "#c2faff";
+    context.lineWidth = Math.max(1.8, cell * 0.045);
+    context.shadowColor = color;
+    context.shadowBlur = 10;
+    strokePath();
+
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(1.2, cell * 0.027);
+    context.shadowBlur = 4;
+    context.setLineDash([cell * 0.07, cell * 0.18]);
+    context.lineDashOffset = -((motionTime / 24 + beamIndex * cell * 0.3) % (cell * 0.25));
+    strokePath();
+    context.setLineDash([]);
+
+    for (let particleIndex = 0; particleIndex < 9; particleIndex += 1) {
+      const progress = (motionTime * (0.075 + particleIndex * 0.001) + particleIndex * cell * 0.92 + beamIndex * cell * 0.55) % pathLength;
+      const segmentIndex = Math.min(points.length - 2, Math.floor(progress / cell));
+      const segmentProgress = (progress - segmentIndex * cell) / cell;
+      const start = points[segmentIndex];
+      const end = points[segmentIndex + 1];
+      const particleX = left + (start.x + 0.5 + (end.x - start.x) * segmentProgress) * cell;
+      const particleY = top + (start.y + 0.5 + (end.y - start.y) * segmentProgress) * cell;
+      context.globalAlpha = this.reduceMotion ? 0.82 : 0.65 + (Math.sin(time * 0.009 + particleIndex) + 1) * 0.17;
+      context.fillStyle = "#f4ffff";
+      context.shadowColor = color;
+      context.shadowBlur = 10;
+      context.beginPath();
+      context.arc(particleX, particleY, cell * (particleIndex % 3 === 0 ? 0.075 : 0.045), 0, Math.PI * 2);
+      context.fill();
+    }
     context.restore();
   }
 
-  drawEmitter(emitter) {
+  drawEmitter(emitter, time, emitterIndex) {
     const { left, top, cell } = this.layout;
     const x = left + (emitter.x + 0.5) * cell;
     const y = top + (emitter.y + 0.5) * cell;
     const context = this.context;
+    const color = BEAM_COLORS[emitterIndex % BEAM_COLORS.length];
+    const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.006 + emitterIndex * 1.8) + 1) * 0.5;
+
     context.save();
     context.fillStyle = "#132239";
     context.strokeStyle = "#41607e";
@@ -483,14 +528,22 @@ export class Renderer {
     context.roundRect(x - cell * 0.27, y - cell * 0.27, cell * 0.54, cell * 0.54, cell * 0.1);
     context.fill();
     context.stroke();
-    context.fillStyle = COLORS.cyan;
-    context.shadowColor = COLORS.cyan;
-    context.shadowBlur = 13;
+
+    context.strokeStyle = color;
+    context.globalAlpha = 0.35 + pulse * 0.45;
+    context.lineWidth = 1.25;
+    context.beginPath();
+    context.arc(x, y, cell * (0.15 + pulse * 0.06), 0, Math.PI * 2);
+    context.stroke();
+    context.globalAlpha = 1;
+    context.fillStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 12 + pulse * 9;
     context.beginPath();
     context.arc(x, y, cell * 0.09, 0, Math.PI * 2);
     context.fill();
     context.restore();
-    this.drawLabel("SOURCE", x, y + cell * 0.48, "center");
+    this.drawLabel(`E${emitterIndex + 1}`, x, y + cell * 0.48, "center");
   }
 
   drawReceiver(receiver, active, time) {
