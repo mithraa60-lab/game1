@@ -1,4 +1,4 @@
-import { LEVELS, traceBeams } from "./levels.js";
+import { GRID, LEVELS, traceBeams } from "./levels.js";
 import { Player } from "./player.js";
 
 export class Game {
@@ -9,6 +9,7 @@ export class Game {
     this.levelIndex = 0;
     this.moves = 0;
     this.selectedMirror = -1;
+    this.drag = null;
     this.player = new Player({ x: 1, y: 5 });
     this.tutorialStep = 0;
     this.animationFrame = 0;
@@ -38,7 +39,10 @@ export class Game {
     this.elements.restart.addEventListener("click", () => this.reset());
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
-    this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointer(event));
+    this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointerDown(event));
+    this.elements.canvas.addEventListener("pointermove", (event) => this.handlePointerMove(event));
+    this.elements.canvas.addEventListener("pointerup", (event) => this.handlePointerUp(event));
+    this.elements.canvas.addEventListener("pointercancel", (event) => this.handlePointerCancel(event));
     window.addEventListener("keyup", (event) => this.handleKeyUp(event));
     window.addEventListener("blur", () => this.player.clearInput());
     this.elements.startScreen.addEventListener("transitionend", (event) => {
@@ -54,7 +58,7 @@ export class Game {
     if (this.state !== "title") return;
     this.closeTutorial(false);
     this.state = "playing";
-    this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}. Rotate a mirror to route the beam.`);
+    this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}. Rotate or move a mirror to route the beam.`);
     this.updateControls();
   }
 
@@ -129,6 +133,7 @@ export class Game {
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.moves = 0;
     this.selectedMirror = -1;
+    this.drag = null;
     this.player = new Player({ x: 1, y: 5 });
     this.collisionAnnounced = false;
     this.state = state;
@@ -141,12 +146,24 @@ export class Game {
   copyLevel(level) {
     return {
       ...level,
-      mirrors: level.mirrors.map((mirror) => ({ ...mirror }))
+      mirrors: level.mirrors.map((mirror) => {
+        const angle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+        return {
+          ...mirror,
+          angle,
+          rotationFrom: angle,
+          rotationTarget: angle,
+          rotationStartedAt: null,
+          feedback: "",
+          feedbackAt: 0
+        };
+      })
     };
   }
 
   togglePause() {
     this.player.clearInput();
+    this.drag = null;
     if (this.state === "playing") {
       this.state = "paused";
       this.announce("Game paused.");
@@ -159,12 +176,22 @@ export class Game {
     this.updateControls();
   }
 
-  handlePointer(event) {
-    if (this.state !== "playing") return;
+  handlePointerDown(event) {
+    if (this.state !== "playing" || event.button !== 0 || this.drag) return;
     const index = this.renderer.mirrorAt(event.clientX, event.clientY, this.level.mirrors);
     if (index >= 0) {
       this.player.stop();
-      this.rotateMirror(index);
+      this.selectedMirror = index;
+      this.drag = {
+        index,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+        preview: null
+      };
+      this.elements.canvas.setPointerCapture(event.pointerId);
+      this.announce(`Mirror ${index + 1} selected. Tap to rotate or drag to move.`);
       return;
     }
 
@@ -179,6 +206,44 @@ export class Game {
     this.announce(`Drone moving to tile ${cell.x + 1}, ${cell.y + 1}.`);
   }
 
+  handlePointerMove(event) {
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    if (!this.drag.moved && Math.hypot(event.clientX - this.drag.startX, event.clientY - this.drag.startY) < 6) return;
+    this.drag.moved = true;
+    const cell = this.renderer.cellAt(event.clientX, event.clientY);
+    this.drag.preview = cell
+      ? { ...cell, valid: this.isMirrorPlacementValid(this.drag.index, cell.x, cell.y) }
+      : null;
+    event.preventDefault();
+  }
+
+  handlePointerUp(event) {
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    const drag = this.drag;
+    this.drag = null;
+    if (this.elements.canvas.hasPointerCapture(event.pointerId)) {
+      this.elements.canvas.releasePointerCapture(event.pointerId);
+    }
+
+    if (this.state !== "playing") return;
+    if (!drag.moved) {
+      this.rotateMirror(drag.index);
+      return;
+    }
+    if (!drag.preview || !drag.preview.valid) {
+      this.setMirrorFeedback(drag.index, "blocked");
+      this.announce("Mirror placement blocked. Drop it on an open tile.");
+      return;
+    }
+    this.placeMirror(drag.index, drag.preview.x, drag.preview.y);
+  }
+
+  handlePointerCancel(event) {
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    this.drag = null;
+    this.announce("Mirror move cancelled.");
+  }
+
   handleKey(event) {
     if (!this.elements.tutorialScreen.hidden) {
       this.handleTutorialKey(event);
@@ -190,6 +255,17 @@ export class Game {
     }
     if (this.state !== "playing") return;
     const key = event.key.toLowerCase();
+    if (event.shiftKey && key.startsWith("arrow")) {
+      event.preventDefault();
+      const direction = {
+        arrowleft: { x: -1, y: 0 },
+        arrowright: { x: 1, y: 0 },
+        arrowup: { x: 0, y: -1 },
+        arrowdown: { x: 0, y: 1 }
+      }[key];
+      if (direction) this.moveMirrorBy(this.selectedMirror >= 0 ? this.selectedMirror : 0, direction.x, direction.y);
+      return;
+    }
     if (this.player.setKey(key, true)) {
       event.preventDefault();
       return;
@@ -243,7 +319,48 @@ export class Game {
     } else {
       this.selectedMirror = (this.selectedMirror + direction + mirrorCount) % mirrorCount;
     }
-    this.announce(`Mirror ${this.selectedMirror + 1} of ${mirrorCount} selected. Press R or Space to rotate.`);
+    this.announce(`Mirror ${this.selectedMirror + 1} of ${mirrorCount} selected. Press R or Space to rotate, or Shift plus an arrow to move.`);
+  }
+
+  moveMirrorBy(index, xOffset, yOffset) {
+    const mirror = this.level.mirrors[index];
+    if (!mirror) return;
+    this.selectedMirror = index;
+    this.placeMirror(index, mirror.x + xOffset, mirror.y + yOffset);
+  }
+
+  isMirrorPlacementValid(index, x, y) {
+    if (x < 0 || x >= GRID.columns || y < 0 || y >= GRID.rows) return false;
+    if (this.level.emitters.some((emitter) => emitter.x === x && emitter.y === y)) return false;
+    if (this.level.receiver.x === x && this.level.receiver.y === y) return false;
+    if (this.level.mirrors.some((mirror, mirrorIndex) => mirrorIndex !== index && mirror.x === x && mirror.y === y)) {
+      return false;
+    }
+    return this.player.canOccupy(this.player.x, this.player.y, [{ x, y }]);
+  }
+
+  placeMirror(index, x, y) {
+    if (!this.isMirrorPlacementValid(index, x, y)) {
+      this.setMirrorFeedback(index, "blocked");
+      this.announce("Mirror placement blocked. Use an open tile away from the drone and devices.");
+      return false;
+    }
+
+    const mirror = this.level.mirrors[index];
+    mirror.x = x;
+    mirror.y = y;
+    this.setMirrorFeedback(index, "moved");
+    if (!this.refreshBeams()) {
+      this.announce(`Mirror ${index + 1} moved to tile ${x + 1}, ${y + 1}.`);
+    }
+    return true;
+  }
+
+  setMirrorFeedback(index, feedback) {
+    const mirror = this.level.mirrors[index];
+    if (!mirror) return;
+    mirror.feedback = feedback;
+    mirror.feedbackAt = performance.now();
   }
 
   blockedCells() {
@@ -256,18 +373,49 @@ export class Game {
 
   rotateMirror(index) {
     if (this.state !== "playing" || !this.level.mirrors[index]) return;
+    const mirror = this.level.mirrors[index];
+    const now = performance.now();
+    this.updateMirrorAnimations(now);
     this.selectedMirror = index;
-    this.level.mirrors[index].slash = !this.level.mirrors[index].slash;
+    mirror.slash = !mirror.slash;
+    const targetAngle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+    let angleDelta = targetAngle - mirror.angle;
+    if (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+    if (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+    mirror.rotationFrom = mirror.angle;
+    mirror.rotationTarget = mirror.angle + angleDelta;
+    mirror.rotationStartedAt = now;
+    this.setMirrorFeedback(index, "rotated");
     this.moves += 1;
+    this.updateReadout();
+    if (!this.refreshBeams()) this.announce(`Mirror ${index + 1} rotated.`);
+  }
+
+  refreshBeams() {
     this.beams = traceBeams(this.level);
     this.beam = this.beams[0];
-    this.updateReadout();
-    if (this.beam.hit) {
+    if (this.state === "playing" && this.beam.hit) {
       this.state = "complete";
       this.announce(this.isFinalLevel
         ? "Signal unlocked. All sectors are online."
         : `Sector ${this.levelIndex + 1} complete. Continue to the next sector.`);
       this.updateControls();
+      return true;
+    }
+    return false;
+  }
+
+  updateMirrorAnimations(time) {
+    for (const mirror of this.level.mirrors) {
+      if (mirror.rotationStartedAt === null) continue;
+      const duration = this.renderer.reduceMotion ? 0 : 220;
+      const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - mirror.rotationStartedAt) / duration));
+      const eased = 1 - (1 - progress) ** 3;
+      mirror.angle = mirror.rotationFrom + (mirror.rotationTarget - mirror.rotationFrom) * eased;
+      if (progress === 1) {
+        mirror.angle = mirror.rotationTarget;
+        mirror.rotationStartedAt = null;
+      }
     }
   }
 
@@ -323,6 +471,7 @@ export class Game {
   loop(time) {
     const delta = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
     this.lastFrameTime = time;
+    this.updateMirrorAnimations(time);
     if (this.state === "playing") {
       const collision = this.player.update(delta, this.blockedCells());
       if (collision && !this.collisionAnnounced) {

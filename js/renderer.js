@@ -96,7 +96,20 @@ export class Renderer {
     game.beams.forEach((beam, index) => this.drawBeam(beam, game.state === "complete", time, index));
     game.level.emitters.forEach((emitter, index) => this.drawEmitter(emitter, time, index));
     this.drawReceiver(game.level.receiver, game.state === "complete", time);
-    game.level.mirrors.forEach((mirror, index) => this.drawMirror(mirror, index === game.selectedMirror, time));
+    game.level.mirrors.forEach((mirror, index) => {
+      const dragging = game.drag && game.drag.index === index && game.drag.moved;
+      this.drawMirror(mirror, index === game.selectedMirror, time, dragging ? 0.3 : 1);
+    });
+    if (game.drag && game.drag.moved && game.drag.preview) {
+      const mirror = game.level.mirrors[game.drag.index];
+      this.drawMirror(
+        { ...mirror, x: game.drag.preview.x, y: game.drag.preview.y },
+        true,
+        time,
+        0.88,
+        game.drag.preview.valid
+      );
+    }
     this.drawPlayer(game.player, time);
 
     if (game.state === "paused") this.drawOverlay("SYSTEM PAUSED", "Resume when you're ready");
@@ -567,33 +580,55 @@ export class Renderer {
     this.drawLabel("RECEIVER", x, y + cell * 0.48, "center");
   }
 
-  drawMirror(mirror, selected, time) {
+  drawMirror(mirror, selected, time, opacity = 1, valid = true) {
     const { left, top, cell } = this.layout;
     const x = left + (mirror.x + 0.5) * cell;
     const y = top + (mirror.y + 0.5) * cell;
     const context = this.context;
     const half = cell * 0.3;
+    const feedbackProgress = mirror.feedback && !this.reduceMotion
+      ? Math.max(0, 1 - (time - mirror.feedbackAt) / 480)
+      : 0;
+    const feedbackColor = mirror.feedback === "blocked"
+      ? "#ff7189"
+      : mirror.feedback === "moved"
+        ? "#85ffc5"
+        : COLORS.cyan;
+    const accent = !valid ? "#ff7189" : feedbackProgress > 0 ? feedbackColor : COLORS.cyan;
     context.save();
-    context.fillStyle = selected ? "rgba(98, 229, 245, 0.13)" : "rgba(26, 39, 60, 0.92)";
-    context.strokeStyle = selected ? "rgba(98, 229, 245, 0.85)" : "rgba(121, 145, 180, 0.45)";
+    context.globalAlpha = opacity;
+    context.fillStyle = !valid
+      ? "rgba(255, 91, 120, 0.2)"
+      : selected
+        ? "rgba(98, 229, 245, 0.13)"
+        : "rgba(26, 39, 60, 0.92)";
+    context.strokeStyle = selected || !valid
+      ? accent
+      : "rgba(121, 145, 180, 0.45)";
     context.lineWidth = selected ? 1.5 : 1;
     context.beginPath();
     context.roundRect(x - half, y - half, half * 2, half * 2, cell * 0.1);
     context.fill();
     context.stroke();
-    context.strokeStyle = selected ? COLORS.cyan : "#c0cee1";
+    if (selected || feedbackProgress > 0 || !valid) {
+      context.globalAlpha = opacity * (selected ? 0.72 : Math.max(0.35, feedbackProgress));
+      context.strokeStyle = accent;
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.arc(x, y, half * (1.2 + feedbackProgress * 0.45), 0, Math.PI * 2);
+      context.stroke();
+    }
+    context.globalAlpha = opacity;
+    context.strokeStyle = selected ? accent : "#c0cee1";
     context.lineWidth = Math.max(2, cell * 0.055);
     context.lineCap = "round";
-    context.shadowColor = selected ? COLORS.cyan : "rgba(110, 150, 210, 0.3)";
+    context.shadowColor = selected || feedbackProgress > 0 ? accent : "rgba(110, 150, 210, 0.3)";
     context.shadowBlur = selected ? 12 + Math.sin(time / 130) * 3 : 4;
+    context.translate(x, y);
+    context.rotate(mirror.angle ?? (mirror.slash ? -Math.PI / 4 : Math.PI / 4));
     context.beginPath();
-    if (mirror.slash) {
-      context.moveTo(x - half * 0.65, y + half * 0.65);
-      context.lineTo(x + half * 0.65, y - half * 0.65);
-    } else {
-      context.moveTo(x - half * 0.65, y - half * 0.65);
-      context.lineTo(x + half * 0.65, y + half * 0.65);
-    }
+    context.moveTo(-half * 0.65, 0);
+    context.lineTo(half * 0.65, 0);
     context.stroke();
     context.restore();
   }

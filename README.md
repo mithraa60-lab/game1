@@ -12,13 +12,13 @@ Open `index.html` in a modern browser. If your browser restricts JavaScript modu
 
 ## Play
 
-- Move the drone with **WASD** or the **arrow keys**; **Q/E** selects a mirror and **R/Space** rotates it.
-- Click or tap open floor to move the drone; click or tap a mirror to rotate it.
+- Move the drone with **WASD** or the **arrow keys**; **Q/E** selects a mirror, **R/Space** rotates it, and **Shift + Arrow** moves it one tile.
+- Click or tap open floor to move the drone; click or tap a mirror to rotate it, or drag a mirror onto an open tile to reposition it.
 - Press **Esc** or use **Pause** to pause and resume.
 - Use **Reset** to restart from the first sector.
 - Open **How to play** for animated laser, mirror, receiver, and security-gate tutorials.
 
-The game has three sectors, each with a receiver, rotatable mirrors, and three animated emitter channels. Route the cyan E1 beam to the receiver; E2 and E3 are auxiliary channels. Complete each circuit to unlock the next one.
+The game has three sectors, each with a receiver, movable and rotatable mirrors, and three animated emitter channels. Route the cyan E1 beam to the receiver; E2 and E3 are auxiliary channels. Complete each circuit to unlock the next one.
 The drone uses smooth, time-based movement with solid room-edge and device collisions; pointer destinations route around blocked cells.
 
 ## Project structure
