@@ -10,6 +10,8 @@ export class Game {
     this.moves = 0;
     this.selectedMirror = -1;
     this.drag = null;
+    this.gateProgress = 0;
+    this.gateStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
     this.tutorialStep = 0;
     this.animationFrame = 0;
@@ -134,6 +136,8 @@ export class Game {
     this.moves = 0;
     this.selectedMirror = -1;
     this.drag = null;
+    this.gateProgress = 0;
+    this.gateStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
     this.collisionAnnounced = false;
     this.state = state;
@@ -395,14 +399,31 @@ export class Game {
     this.beams = traceBeams(this.level);
     this.beam = this.beams[0];
     if (this.state === "playing" && this.beam.hit) {
+      this.state = "opening";
+      this.gateProgress = 0;
+      this.gateStartedAt = performance.now();
+      this.player.clearInput();
+      this.drag = null;
+      this.announce("Receiver energized. Security gate opening.");
+      this.updateControls();
+      return true;
+    }
+    return false;
+  }
+
+  updateSecurityGate(time) {
+    if (this.state !== "opening" || this.gateStartedAt === null) return;
+    const duration = this.renderer.reduceMotion ? 0 : 1350;
+    const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - this.gateStartedAt) / duration));
+    this.gateProgress = 1 - (1 - progress) ** 3;
+    if (progress === 1) {
+      this.gateStartedAt = null;
       this.state = "complete";
       this.announce(this.isFinalLevel
         ? "Signal unlocked. All sectors are online."
         : `Sector ${this.levelIndex + 1} complete. Continue to the next sector.`);
       this.updateControls();
-      return true;
     }
-    return false;
   }
 
   updateMirrorAnimations(time) {
@@ -472,6 +493,7 @@ export class Game {
     const delta = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
     this.lastFrameTime = time;
     this.updateMirrorAnimations(time);
+    this.updateSecurityGate(time);
     if (this.state === "playing") {
       const collision = this.player.update(delta, this.blockedCells());
       if (collision && !this.collisionAnnounced) {

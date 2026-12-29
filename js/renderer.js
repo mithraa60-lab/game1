@@ -92,10 +92,13 @@ export class Renderer {
     }
 
     this.drawRoom(game, time);
+    this.drawSecurityGate(game, time);
     this.drawGrid();
-    game.beams.forEach((beam, index) => this.drawBeam(beam, game.state === "complete", time, index));
+    const signalActive = game.beam.hit;
+    const gateOpen = game.state === "opening" || game.state === "complete";
+    game.beams.forEach((beam, index) => this.drawBeam(beam, gateOpen, time, index));
     game.level.emitters.forEach((emitter, index) => this.drawEmitter(emitter, time, index));
-    this.drawReceiver(game.level.receiver, game.state === "complete", time);
+    this.drawReceiver(game.level.receiver, signalActive, time);
     game.level.mirrors.forEach((mirror, index) => {
       const dragging = game.drag && game.drag.index === index && game.drag.moved;
       this.drawMirror(mirror, index === game.selectedMirror, time, dragging ? 0.3 : 1);
@@ -573,20 +576,96 @@ export class Renderer {
     const x = left + (receiver.x + 0.5) * cell;
     const y = top + (receiver.y + 0.5) * cell;
     const context = this.context;
+    const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.004) + 1) * 0.5;
+    const brightness = active ? 0.7 + pulse * 0.3 : 0.18 + pulse * 0.12;
     context.save();
-    context.strokeStyle = active ? COLORS.cyan : "rgba(98, 229, 245, 0.48)";
-    context.lineWidth = 2;
-    context.shadowColor = COLORS.cyan;
-    context.shadowBlur = active ? 18 + Math.sin(time / 160) * 5 : 6;
+    const glow = context.createRadialGradient(x, y, 0, x, y, cell * (active ? 0.48 : 0.36));
+    glow.addColorStop(0, `rgba(98, 229, 245, ${brightness * 0.34})`);
+    glow.addColorStop(1, "rgba(98, 229, 245, 0)");
+    context.fillStyle = glow;
     context.beginPath();
-    context.arc(x, y, cell * 0.22, 0, Math.PI * 2);
+    context.arc(x, y, cell * (active ? 0.48 : 0.36), 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = active ? COLORS.cyan : `rgba(98, 229, 245, ${0.38 + pulse * 0.2})`;
+    context.lineWidth = active ? 2.5 : 1.6;
+    context.shadowColor = COLORS.cyan;
+    context.shadowBlur = active ? 16 + pulse * 18 : 5 + pulse * 5;
+    context.beginPath();
+    context.arc(x, y, cell * (0.2 + pulse * 0.035), 0, Math.PI * 2);
     context.stroke();
     context.beginPath();
-    context.arc(x, y, cell * 0.105, 0, Math.PI * 2);
-    context.fillStyle = active ? COLORS.cyan : "rgba(98, 229, 245, 0.2)";
+    context.arc(x, y, cell * (0.075 + pulse * 0.025), 0, Math.PI * 2);
+    context.fillStyle = active ? `rgba(216, 253, 255, ${brightness})` : `rgba(98, 229, 245, ${brightness})`;
     context.fill();
     context.restore();
     this.drawLabel("RECEIVER", x, y + cell * 0.48, "center");
+  }
+
+  drawSecurityGate(game, time) {
+    const { left, top, cell, boardWidth, boardHeight } = this.layout;
+    const rightMargin = this.width - (left + boardWidth);
+    const width = Math.min(cell * 0.36, rightMargin * 0.42);
+    const x = left + boardWidth + Math.min(cell * 0.12, rightMargin * 0.1);
+    const y = top + cell * 0.5;
+    const height = boardHeight - cell;
+    const progress = Math.max(0, Math.min(1, game.gateProgress || 0));
+    const active = game.state === "opening" || game.state === "complete";
+    const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.005) + 1) * 0.5;
+    const openingGlow = game.state === "opening" ? Math.sin(progress * Math.PI) : 0;
+    const context = this.context;
+
+    context.save();
+    const portalGlow = context.createLinearGradient(x, y, x + width, y);
+    portalGlow.addColorStop(0, `rgba(98, 229, 245, ${0.04 + openingGlow * 0.18})`);
+    portalGlow.addColorStop(0.5, `rgba(98, 229, 245, ${0.1 + openingGlow * 0.3})`);
+    portalGlow.addColorStop(1, `rgba(98, 229, 245, ${0.04 + openingGlow * 0.18})`);
+    context.fillStyle = portalGlow;
+    context.fillRect(x, y, width, height);
+
+    context.beginPath();
+    context.rect(x + 2, y + 2, Math.max(1, width - 4), Math.max(1, height - 4));
+    context.clip();
+    const panel = context.createLinearGradient(x, y, x + width, y);
+    panel.addColorStop(0, "#1a2a3d");
+    panel.addColorStop(0.5, "#364a61");
+    panel.addColorStop(1, "#16283a");
+    context.fillStyle = panel;
+    context.fillRect(x + 2, y - progress * height, Math.max(1, width - 4), height - 4);
+    context.strokeStyle = "rgba(174, 211, 235, 0.34)";
+    context.lineWidth = 1;
+    for (let slat = 0; slat < 9; slat += 1) {
+      const slatY = y - progress * height + slat * height / 8;
+      context.beginPath();
+      context.moveTo(x + 3, slatY);
+      context.lineTo(x + width - 3, slatY);
+      context.stroke();
+    }
+    context.restore();
+
+    context.strokeStyle = active ? `rgba(98, 229, 245, ${0.68 + pulse * 0.32})` : "rgba(127, 154, 184, 0.72)";
+    context.lineWidth = Math.max(2, cell * 0.045);
+    context.shadowColor = active ? COLORS.cyan : "rgba(98, 229, 245, 0.2)";
+    context.shadowBlur = active ? 10 + openingGlow * 18 : 3;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x, y + height);
+    context.moveTo(x + width, y);
+    context.lineTo(x + width, y + height);
+    context.moveTo(x - cell * 0.06, y);
+    context.lineTo(x + width + cell * 0.06, y);
+    context.moveTo(x - cell * 0.06, y + height);
+    context.lineTo(x + width + cell * 0.06, y + height);
+    context.stroke();
+    context.shadowBlur = 0;
+
+    for (const indicatorY of [y + cell * 0.18, y + height - cell * 0.18]) {
+      context.fillStyle = active && pulse > 0.35 ? COLORS.cyan : "#627b93";
+      context.beginPath();
+      context.arc(x + width / 2, indicatorY, Math.max(1.5, cell * 0.035), 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+    this.drawLabel("GATE", x + width / 2, y - cell * 0.16, "center");
   }
 
   drawMirror(mirror, selected, time, opacity = 1, valid = true) {
