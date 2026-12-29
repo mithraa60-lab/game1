@@ -28,6 +28,13 @@ export class Renderer {
       drift: 0.003 + Math.random() * 0.01,
       phase: Math.random() * Math.PI * 2
     }));
+    this.roomMotes = Array.from({ length: 28 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      radius: 0.55 + Math.random() * 1.1,
+      drift: 0.001 + Math.random() * 0.004,
+      phase: Math.random() * Math.PI * 2
+    }));
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resizeObserver.observe(particleCanvas);
@@ -53,7 +60,12 @@ export class Renderer {
   }
 
   createLayout() {
-    const cell = Math.min((this.width - 44) / GRID.columns, (this.height - 44) / GRID.rows);
+    const horizontalMargin = Math.min(120, this.width * 0.13);
+    const verticalMargin = Math.min(66, this.height * 0.13);
+    const cell = Math.min(
+      (this.width - horizontalMargin * 2) / GRID.columns,
+      (this.height - verticalMargin * 2) / GRID.rows
+    );
     const boardWidth = cell * GRID.columns;
     const boardHeight = cell * GRID.rows;
     return {
@@ -70,13 +82,15 @@ export class Renderer {
     if (!this.layout) return;
     const context = this.context;
     context.clearRect(0, 0, this.width, this.height);
-    this.drawGrid();
 
     if (game.state === "title") {
+      this.drawGrid();
       this.drawTitle();
       return;
     }
 
+    this.drawRoom(game, time);
+    this.drawGrid();
     this.drawBeam(game.beam, game.state === "complete", time);
     this.drawEmitter(game.level.emitter);
     this.drawReceiver(game.level.receiver, game.state === "complete", time);
@@ -89,6 +103,241 @@ export class Renderer {
         game.isFinalLevel ? "All sectors are online" : "Receiver connection established"
       );
     }
+  }
+
+  drawRoom(game, time) {
+    const context = this.context;
+    const { left, top, cell, boardWidth, boardHeight } = this.layout;
+    const floorY = this.height * 0.76;
+    const pulse = this.reduceMotion ? 0.5 : 0.5 + Math.sin(time * 0.0012) * 0.5;
+    const accent = game.levelIndex === 1 ? "112, 160, 255" : game.levelIndex === 2 ? "182, 146, 255" : "98, 229, 245";
+
+    context.save();
+    const wall = context.createLinearGradient(0, 0, 0, floorY);
+    wall.addColorStop(0, "#111b2a");
+    wall.addColorStop(0.52, "#0b1423");
+    wall.addColorStop(1, "#0a1422");
+    context.fillStyle = wall;
+    context.fillRect(0, 0, this.width, floorY);
+
+    const centralGlow = context.createRadialGradient(
+      this.width * 0.5,
+      this.height * 0.46,
+      8,
+      this.width * 0.5,
+      this.height * 0.46,
+      this.width * 0.56
+    );
+    centralGlow.addColorStop(0, `rgba(${accent}, ${0.08 + pulse * 0.08})`);
+    centralGlow.addColorStop(1, `rgba(${accent}, 0)`);
+    context.fillStyle = centralGlow;
+    context.fillRect(0, 0, this.width, floorY);
+
+    const floor = context.createLinearGradient(0, floorY, 0, this.height);
+    floor.addColorStop(0, "#101c2a");
+    floor.addColorStop(0.18, "#0a1421");
+    floor.addColorStop(1, "#080f19");
+    context.fillStyle = floor;
+    context.fillRect(0, floorY, this.width, this.height - floorY);
+    context.strokeStyle = `rgba(${accent}, ${0.18 + pulse * 0.16})`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(0, floorY);
+    context.lineTo(this.width, floorY);
+    context.stroke();
+
+    this.drawRoomArchitecture(floorY, pulse, accent);
+    this.drawFloorGrid(floorY, accent);
+    this.drawRoomConsole(17, this.height * 0.35, Math.min(88, left - 38), cell, pulse, accent, "POWER");
+    this.drawRoomConsole(
+      this.width - Math.min(88, this.width - left - boardWidth - 38) - 17,
+      this.height * 0.35,
+      Math.min(88, this.width - left - boardWidth - 38),
+      cell,
+      pulse,
+      accent,
+      "LOCK"
+    );
+    this.drawRoomMotes(time, floorY, accent);
+    this.drawBoardFrame(left, top, boardWidth, boardHeight, cell, pulse, accent);
+    context.restore();
+  }
+
+  drawRoomArchitecture(floorY, pulse, accent) {
+    const context = this.context;
+    const braceY = Math.min(39, floorY * 0.16);
+    const lightWidth = Math.min(this.width * 0.42, 320);
+
+    context.save();
+    context.fillStyle = "rgba(4, 9, 17, 0.35)";
+    context.fillRect(0, 0, this.width, braceY);
+    context.strokeStyle = "rgba(105, 132, 166, 0.24)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(0, braceY);
+    context.lineTo(this.width, braceY);
+    context.moveTo(0, braceY * 0.42);
+    context.lineTo(this.width, braceY * 0.42);
+    context.stroke();
+
+    for (let index = 0; index <= 8; index += 1) {
+      const x = (this.width / 8) * index;
+      context.strokeStyle = index === 0 || index === 8
+        ? "rgba(118, 151, 185, 0.22)"
+        : "rgba(100, 126, 158, 0.075)";
+      context.beginPath();
+      context.moveTo(x, braceY);
+      context.lineTo(x, floorY);
+      context.stroke();
+    }
+
+    const stripX = (this.width - lightWidth) / 2;
+    const stripGlow = context.createLinearGradient(stripX, 0, stripX + lightWidth, 0);
+    stripGlow.addColorStop(0, `rgba(${accent}, 0)`);
+    stripGlow.addColorStop(0.5, `rgba(${accent}, ${0.42 + pulse * 0.36})`);
+    stripGlow.addColorStop(1, `rgba(${accent}, 0)`);
+    context.shadowColor = `rgba(${accent}, 0.8)`;
+    context.shadowBlur = 12 + pulse * 10;
+    context.fillStyle = stripGlow;
+    context.fillRect(stripX, braceY * 0.42, lightWidth, 2);
+    context.shadowBlur = 0;
+
+    for (const x of [18, this.width - 23]) {
+      const lightAlpha = 0.28 + pulse * 0.38;
+      context.fillStyle = `rgba(${accent}, ${lightAlpha * 0.32})`;
+      context.fillRect(x, braceY + 13, 5, Math.max(35, floorY - braceY - 30));
+      context.fillStyle = `rgba(${accent}, ${lightAlpha})`;
+      context.shadowColor = `rgba(${accent}, 0.8)`;
+      context.shadowBlur = 10 + pulse * 6;
+      context.fillRect(x + 1.5, braceY + 18, 2, Math.max(12, floorY - braceY - 42));
+      context.shadowBlur = 0;
+    }
+    context.restore();
+  }
+
+  drawFloorGrid(floorY, accent) {
+    const context = this.context;
+    const floorHeight = this.height - floorY;
+    context.save();
+    context.strokeStyle = "rgba(114, 147, 181, 0.12)";
+    context.lineWidth = 1;
+    for (let index = -4; index <= 4; index += 1) {
+      const edgeX = this.width / 2 + index * this.width * 0.19;
+      context.beginPath();
+      context.moveTo(this.width / 2, floorY);
+      context.lineTo(edgeX, this.height);
+      context.stroke();
+    }
+
+    for (const factor of [0.2, 0.43, 0.72, 1]) {
+      const y = floorY + floorHeight * factor * factor;
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(this.width, y);
+      context.stroke();
+    }
+
+    const floorGlow = context.createLinearGradient(0, floorY, 0, floorY + floorHeight * 0.4);
+    floorGlow.addColorStop(0, `rgba(${accent}, 0.12)`);
+    floorGlow.addColorStop(1, "rgba(15, 29, 45, 0)");
+    context.fillStyle = floorGlow;
+    context.fillRect(0, floorY, this.width, floorHeight * 0.4);
+    context.restore();
+  }
+
+  drawRoomConsole(x, y, width, cell, pulse, accent, label) {
+    if (width < 45) return;
+    const context = this.context;
+    const height = Math.max(68, cell * 1.48);
+    context.save();
+    context.fillStyle = "rgba(8, 15, 26, 0.82)";
+    context.strokeStyle = "rgba(118, 147, 181, 0.3)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(x, y, width, height, 5);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "#18283b";
+    context.fillRect(x + 8, y + 10, width - 16, 3);
+    context.fillStyle = `rgba(${accent}, ${0.46 + pulse * 0.4})`;
+    context.shadowColor = `rgba(${accent}, 0.8)`;
+    context.shadowBlur = 7;
+    context.fillRect(x + 8, y + 10, Math.max(8, (width - 16) * 0.58), 3);
+    context.shadowBlur = 0;
+
+    context.fillStyle = "#71839a";
+    context.font = '500 7px "DM Mono", Consolas, monospace';
+    context.textAlign = "left";
+    context.fillText(`${label} // 01`, x + 8, y + 27);
+    for (let index = 0; index < 3; index += 1) {
+      context.fillStyle = index === 0 ? `rgba(${accent}, ${0.6 + pulse * 0.35})` : "rgba(118, 143, 171, 0.35)";
+      context.beginPath();
+      context.arc(x + 10 + index * 10, y + 40, 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.strokeStyle = "rgba(115, 145, 177, 0.22)";
+    context.beginPath();
+    context.moveTo(x + 8, y + 52);
+    context.lineTo(x + width - 8, y + 52);
+    context.stroke();
+    context.fillStyle = "rgba(154, 174, 197, 0.42)";
+    context.fillRect(x + 8, y + 59, Math.max(8, width * 0.38), 2);
+    context.restore();
+  }
+
+  drawRoomMotes(time, floorY, accent) {
+    const context = this.context;
+    context.save();
+    for (const mote of this.roomMotes) {
+      const drift = this.reduceMotion ? 0 : (time * mote.drift) % 1;
+      const x = mote.x * this.width + Math.sin(time * 0.0003 + mote.phase) * 4;
+      const y = ((mote.y + drift) % 1) * floorY;
+      if (x > this.layout.left && x < this.layout.left + this.layout.boardWidth) continue;
+      context.fillStyle = `rgba(${accent}, ${0.12 + (Math.sin(time * 0.001 + mote.phase) + 1) * 0.12})`;
+      context.beginPath();
+      context.arc(x, y, mote.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  drawBoardFrame(left, top, boardWidth, boardHeight, cell, pulse, accent) {
+    const context = this.context;
+    const padding = Math.max(8, cell * 0.17);
+    const x = left - padding;
+    const y = top - padding;
+    const width = boardWidth + padding * 2;
+    const height = boardHeight + padding * 2;
+    context.save();
+    context.fillStyle = "rgba(5, 11, 20, 0.44)";
+    context.strokeStyle = "rgba(109, 146, 183, 0.3)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.roundRect(x, y, width, height, 7);
+    context.fill();
+    context.stroke();
+
+    context.strokeStyle = `rgba(${accent}, ${0.32 + pulse * 0.42})`;
+    context.lineWidth = 1.5;
+    const corner = Math.min(19, cell * 0.4);
+    for (const [cornerX, cornerY, directionX, directionY] of [
+      [x, y, 1, 1],
+      [x + width, y, -1, 1],
+      [x, y + height, 1, -1],
+      [x + width, y + height, -1, -1]
+    ]) {
+      context.beginPath();
+      context.moveTo(cornerX + directionX * corner, cornerY);
+      context.lineTo(cornerX, cornerY);
+      context.lineTo(cornerX, cornerY + directionY * corner);
+      context.stroke();
+      context.fillStyle = "rgba(177, 201, 225, 0.46)";
+      context.beginPath();
+      context.arc(cornerX + directionX * 5, cornerY + directionY * 5, 1.5, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 
   drawParticles(time) {
@@ -131,6 +380,11 @@ export class Renderer {
     const { left, top, cell, boardWidth, boardHeight } = this.layout;
     const context = this.context;
     context.save();
+    const board = context.createLinearGradient(left, top, left, top + boardHeight);
+    board.addColorStop(0, "rgba(7, 14, 24, 0.88)");
+    board.addColorStop(1, "rgba(8, 16, 27, 0.94)");
+    context.fillStyle = board;
+    context.fillRect(left, top, boardWidth, boardHeight);
     context.strokeStyle = COLORS.grid;
     context.lineWidth = 1;
     for (let column = 0; column <= GRID.columns; column += 1) {
