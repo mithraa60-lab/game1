@@ -8,6 +8,7 @@ export class Game {
     this.levelIndex = 0;
     this.moves = 0;
     this.selectedMirror = -1;
+    this.tutorialStep = 0;
     this.animationFrame = 0;
     this.startScreenTimeout = 0;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
@@ -25,6 +26,10 @@ export class Game {
 
   bindEvents() {
     this.elements.start.addEventListener("click", () => this.start());
+    this.elements.tutorialOpen.addEventListener("click", () => this.showTutorial());
+    this.elements.tutorialClose.addEventListener("click", () => this.closeTutorial());
+    this.elements.tutorialPrevious.addEventListener("click", () => this.changeTutorialStep(-1));
+    this.elements.tutorialNext.addEventListener("click", () => this.changeTutorialStep(1));
     this.elements.restart.addEventListener("click", () => this.reset());
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
@@ -40,9 +45,60 @@ export class Game {
 
   start() {
     if (this.state !== "title") return;
+    this.closeTutorial(false);
     this.state = "playing";
     this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}. Rotate a mirror to route the beam.`);
     this.updateControls();
+  }
+
+  showTutorial() {
+    if (this.state !== "title") return;
+    this.tutorialStep = 0;
+    this.elements.startScreen.inert = true;
+    this.elements.startScreen.setAttribute("aria-hidden", "true");
+    this.elements.tutorialScreen.hidden = false;
+    this.elements.tutorialScreen.setAttribute("aria-hidden", "false");
+    this.updateTutorial();
+    this.elements.tutorialClose.focus({ preventScroll: true });
+  }
+
+  closeTutorial(restoreFocus = true) {
+    if (this.elements.tutorialScreen.hidden) return;
+    this.elements.tutorialScreen.hidden = true;
+    this.elements.tutorialScreen.setAttribute("aria-hidden", "true");
+    this.elements.startScreen.inert = false;
+    this.elements.startScreen.setAttribute("aria-hidden", "false");
+    if (restoreFocus) this.elements.tutorialOpen.focus({ preventScroll: true });
+  }
+
+  changeTutorialStep(direction) {
+    const finalStep = this.elements.tutorialSlides.length - 1;
+    if (direction > 0 && this.tutorialStep === finalStep) {
+      this.closeTutorial(false);
+      this.start();
+      return;
+    }
+
+    this.tutorialStep = Math.max(0, Math.min(finalStep, this.tutorialStep + direction));
+    this.updateTutorial();
+  }
+
+  updateTutorial() {
+    const total = this.elements.tutorialSlides.length;
+    this.elements.tutorialSlides.forEach((slide, index) => {
+      const active = index === this.tutorialStep;
+      slide.hidden = !active;
+      slide.classList.toggle("is-active", active);
+      slide.setAttribute("aria-hidden", String(!active));
+    });
+
+    const stepNumber = String(this.tutorialStep + 1).padStart(2, "0");
+    this.elements.tutorialStepNumber.textContent = stepNumber;
+    this.elements.tutorialCurrentPage.textContent = stepNumber;
+    this.elements.tutorialProgress.style.width = `${((this.tutorialStep + 1) / total) * 100}%`;
+    this.elements.tutorialPrevious.disabled = this.tutorialStep === 0;
+    this.elements.tutorialNext.querySelector("span").textContent =
+      this.tutorialStep === total - 1 ? "Start puzzle" : "Next step";
   }
 
   reset() {
@@ -99,13 +155,61 @@ export class Game {
   }
 
   handleKey(event) {
+    if (!this.elements.tutorialScreen.hidden) {
+      this.handleTutorialKey(event);
+      return;
+    }
     if (event.key === "Escape") {
       this.togglePause();
       return;
     }
-    if (this.state !== "playing" || event.key.toLowerCase() !== "r") return;
-    const index = this.selectedMirror >= 0 ? this.selectedMirror : 0;
-    this.rotateMirror(index);
+    if (this.state !== "playing") return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      this.selectMirror(event.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (event.key.toLowerCase() === "r" || event.code === "Space") {
+      event.preventDefault();
+      const index = this.selectedMirror >= 0 ? this.selectedMirror : 0;
+      this.rotateMirror(index);
+    }
+  }
+
+  handleTutorialKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.closeTutorial();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      this.changeTutorialStep(event.key === "ArrowRight" ? 1 : -1);
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const focusable = Array.from(this.elements.tutorialScreen.querySelectorAll("button:not(:disabled)"));
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  selectMirror(direction) {
+    const mirrorCount = this.level.mirrors.length;
+    if (mirrorCount === 0) return;
+    if (this.selectedMirror < 0) {
+      this.selectedMirror = direction > 0 ? 0 : mirrorCount - 1;
+    } else {
+      this.selectedMirror = (this.selectedMirror + direction + mirrorCount) % mirrorCount;
+    }
+    this.announce(`Mirror ${this.selectedMirror + 1} of ${mirrorCount} selected. Press R or Space to rotate.`);
   }
 
   rotateMirror(index) {
@@ -166,7 +270,7 @@ export class Game {
     if (this.state === "title") return;
     window.clearTimeout(this.startScreenTimeout);
     this.elements.startScreen.hidden = true;
-    this.elements.pause.focus({ preventScroll: true });
+    this.elements.canvas.focus({ preventScroll: true });
   }
 
   announce(message) {

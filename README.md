@@ -10,10 +10,11 @@ Open `index.html` in a modern browser. If your browser restricts JavaScript modu
 
 ## Play
 
-- Select a mirror by clicking or tapping it; each selection rotates it 90 degrees.
-- Press **R** to rotate the selected mirror again.
+- Select a mirror with **Left/Right Arrow**; press **R** or **Space** to rotate it.
+- Click or tap a mirror to select and rotate it.
 - Press **Esc** or use **Pause** to pause and resume.
 - Use **Reset** to restart from the first sector.
+- Open **How to play** for animated laser, mirror, receiver, and security-gate tutorials.
 
 The game has three sectors, each with a source, receiver, and rotatable mirrors. Complete each circuit to unlock the next one.
 
