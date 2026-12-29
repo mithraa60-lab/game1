@@ -1,0 +1,382 @@
+:root {
+  color-scheme: dark;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  color: #e8edf7;
+  background: #080d18;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --muted: #7d8aa2;
+  --cyan: #62e5f5;
+  --panel: rgba(15, 23, 39, 0.78);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(35, 57, 91, 0.24), transparent 52%),
+    #080d18;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+.app {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1440px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 72px);
+}
+
+.topbar {
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 76px;
+  border-bottom: 1px solid rgba(143, 166, 204, 0.13);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #eef4ff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid rgba(98, 229, 245, 0.55);
+  border-radius: 9px;
+  color: var(--cyan);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.brand-accent {
+  color: var(--cyan);
+}
+
+.readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 12px;
+}
+
+.readout-label {
+  color: #718099;
+  font-size: 9px;
+  letter-spacing: 0.13em;
+}
+
+.readout strong {
+  color: #dce8f8;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.readout-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 10px;
+  background: rgba(143, 166, 204, 0.2);
+}
+
+.game-shell {
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: min(100%, 1024px);
+  margin: 0 auto;
+  padding: 27px 0 22px;
+}
+
+.game-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 2px 20px;
+}
+
+.eyebrow {
+  margin: 0 0 9px;
+  color: var(--cyan);
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.19em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(24px, 3.1vw, 38px);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+h1 span {
+  color: #7988a2;
+}
+
+.instructions {
+  margin: 0 0 4px;
+  color: #98a5ba;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.board-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 330px;
+  max-height: 590px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 155, 199, 0.2);
+  border-radius: 12px;
+  background:
+    linear-gradient(rgba(8, 14, 26, 0.25), rgba(8, 14, 26, 0.25)),
+    var(--panel);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25), inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.board-corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+}
+
+.corner-tl { top: -1px; left: -1px; border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.corner-tr { top: -1px; right: -1px; border-top: 2px solid var(--cyan); border-right: 2px solid var(--cyan); }
+.corner-bl { bottom: -1px; left: -1px; border-bottom: 2px solid var(--cyan); border-left: 2px solid var(--cyan); }
+.corner-br { right: -1px; bottom: -1px; border-right: 2px solid var(--cyan); border-bottom: 2px solid var(--cyan); }
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 67px;
+}
+
+.control-hint {
+  color: #77859d;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.09em;
+}
+
+.keycap {
+  padding: 4px 6px;
+  border: 1px solid rgba(145, 164, 196, 0.2);
+  border-radius: 4px;
+  color: #b7c3d6;
+  font-size: 8px;
+}
+
+.hint-separator {
+  margin: 0 8px;
+  color: #45536b;
+}
+
+.button-group {
+  display: flex;
+  gap: 9px;
+}
+
+.button {
+  min-height: 37px;
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #bdc8da;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.button:hover {
+  transform: translateY(-1px);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.button-quiet {
+  border-color: rgba(145, 164, 196, 0.2);
+  background: rgba(16, 25, 41, 0.8);
+}
+
+.button-quiet:hover {
+  border-color: rgba(145, 164, 196, 0.45);
+  background: rgba(28, 40, 61, 0.9);
+}
+
+.button-primary {
+  background: var(--cyan);
+  color: #07131d;
+}
+
+.button-primary:hover {
+  background: #8af0fa;
+}
+
+.button-primary span {
+  margin-left: 8px;
+  font-size: 15px;
+}
+
+.ambient {
+  position: absolute;
+  z-index: -1;
+  width: 270px;
+  height: 270px;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.ambient-one {
+  top: 24%;
+  left: -170px;
+  background: #3385e8;
+}
+
+.ambient-two {
+  right: -160px;
+  bottom: 10%;
+  background: #24d6d5;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .app {
+    min-height: 100svh;
+    padding: 0 17px;
+  }
+
+  .topbar {
+    min-height: 62px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 11px;
+  }
+
+  .brand-mark {
+    width: 27px;
+    height: 27px;
+  }
+
+  .readout {
+    gap: 7px;
+    font-size: 10px;
+  }
+
+  .readout-label {
+    font-size: 8px;
+  }
+
+  .readout-divider {
+    margin: 0 3px;
+  }
+
+  .game-shell {
+    padding-top: 23px;
+    padding-bottom: 10px;
+  }
+
+  .game-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .instructions {
+    font-size: 11px;
+    text-align: left;
+  }
+
+  .desktop-break {
+    display: none;
+  }
+
+  .board-wrap {
+    min-height: 270px;
+    max-height: 62vh;
+    flex: 1;
+  }
+
+  .controls {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+    padding-top: 14px;
+  }
+
+  .button-group {
+    width: 100%;
+  }
+
+  .button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 370px) {
+  .readout-label:first-child { display: none; }
+  .control-hint { font-size: 8px; }
+}

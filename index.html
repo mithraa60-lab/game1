@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080d18">
+    <meta name="description" content="A small laser-routing puzzle. Rotate mirrors and light the receiver.">
+    <title>Laser Lock</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <script type="module" src="./js/main.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Laser Lock home">
+          <span class="brand-mark" aria-hidden="true">⌁</span>
+          <span>LASER<span class="brand-accent">LOCK</span></span>
+        </a>
+        <div class="readout" aria-label="Puzzle status">
+          <span class="readout-label">SECTOR</span>
+          <strong id="level-readout">01 / 03</strong>
+          <span class="readout-divider" aria-hidden="true"></span>
+          <span class="readout-label">ROTATIONS</span>
+          <strong id="moves-readout">00</strong>
+        </div>
+      </header>
+
+      <main class="game-shell">
+        <section class="game-heading" aria-label="Game instructions">
+          <div>
+            <p class="eyebrow">OPTICAL CIRCUIT // PUZZLE SYSTEM</p>
+            <h1>Route the beam.<br><span>Unlock the signal.</span></h1>
+          </div>
+          <p class="instructions">Rotate the mirrors until the laser reaches the receiver.<br class="desktop-break"> Every reflection brings the system closer to a lock.</p>
+        </section>
+
+        <section class="board-wrap" aria-label="Laser Lock game board">
+          <canvas id="game-canvas" aria-label="Puzzle board. Click a mirror to rotate it." role="img"></canvas>
+          <div class="board-corner corner-tl" aria-hidden="true"></div>
+          <div class="board-corner corner-tr" aria-hidden="true"></div>
+          <div class="board-corner corner-bl" aria-hidden="true"></div>
+          <div class="board-corner corner-br" aria-hidden="true"></div>
+          <div id="state-message" class="sr-only" aria-live="polite">Ready to begin.</div>
+        </section>
+
+        <footer class="controls">
+          <div class="control-hint"><span class="keycap">CLICK</span> ROTATE MIRROR <span class="hint-separator">·</span> <span class="keycap">R</span> ROTATE SELECTED</div>
+          <div class="button-group">
+            <button id="restart-button" class="button button-quiet" type="button">Reset</button>
+            <button id="pause-button" class="button button-quiet" type="button" hidden>Pause</button>
+            <button id="start-button" class="button button-primary" type="button">Start puzzle <span aria-hidden="true">↗</span></button>
+            <button id="continue-button" class="button button-primary" type="button" hidden>Next sector <span aria-hidden="true">↗</span></button>
+          </div>
+        </footer>
+      </main>
+      <div class="ambient ambient-one" aria-hidden="true"></div>
+      <div class="ambient ambient-two" aria-hidden="true"></div>
+    </div>
+  </body>
+</html>
