@@ -3,6 +3,8 @@ export const GRID = Object.freeze({ columns: 9, rows: 7 });
 export const LEVELS = Object.freeze([
   {
     name: "First Contact",
+    accent: "98, 229, 245",
+    environment: "calibration",
     parMoves: 1,
     challenge: "WARM-UP // ONE REFLECTION",
     objective: "Turn the lower mirror to guide cyan E1 upward into the receiver.",
@@ -24,6 +26,8 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Cold Current",
+    accent: "112, 160, 255",
+    environment: "cryo",
     parMoves: 2,
     challenge: "ADVANCED // TWO REFLECTIONS",
     objective: "Route cyan E1 down the upper lane, then right into the lower receiver.",
@@ -45,6 +49,8 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Final Alignment",
+    accent: "182, 146, 255",
+    environment: "prism",
     parMoves: 3,
     challenge: "EXPERT // THREE REFLECTIONS",
     objective: "Link three mirrors across the lower lane to reach the upper receiver.",
@@ -63,6 +69,32 @@ export const LEVELS = Object.freeze([
       { x: 2, y: 3, slash: true },
       { x: 2, y: 5, slash: true },
       { x: 6, y: 5, slash: false }
+    ]
+  },
+  {
+    name: "Prismatic Vault",
+    accent: "255, 174, 104",
+    environment: "vault",
+    parMoves: 4,
+    challenge: "ELITE // FOUR REFLECTIONS",
+    objective: "Chain four mirrors to send E1 through the vault and into the receiver.",
+    hints: [
+      "The first mirror sends E1 up from the lower-left lane.",
+      "Use the upper-left mirror to turn the beam across the room.",
+      "The upper-right mirror should send the beam down.",
+      "Turn the lower-right mirror to aim E1 right into the receiver."
+    ],
+    emitters: [
+      { x: 0, y: 5, direction: "right" },
+      { x: 0, y: 1, direction: "right" },
+      { x: 8, y: 3, direction: "left" }
+    ],
+    receiver: { x: 8, y: 5 },
+    mirrors: [
+      { x: 2, y: 5, slash: false },
+      { x: 2, y: 2, slash: false },
+      { x: 6, y: 2, slash: true },
+      { x: 6, y: 5, slash: true }
     ]
   }
 ]);

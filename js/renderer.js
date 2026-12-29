@@ -141,7 +141,7 @@ export class Renderer {
     const { left, top, cell, boardWidth, boardHeight } = this.layout;
     const floorY = this.height * 0.76;
     const pulse = this.reduceMotion ? 0.5 : 0.5 + Math.sin(time * 0.0012) * 0.5;
-    const accent = game.levelIndex === 1 ? "112, 160, 255" : game.levelIndex === 2 ? "182, 146, 255" : "98, 229, 245";
+    const accent = game.level.accent || "98, 229, 245";
 
     context.save();
     const wall = context.createLinearGradient(0, 0, 0, floorY);
@@ -191,6 +191,7 @@ export class Renderer {
     );
     this.drawRoomMotes(time, floorY, accent);
     this.drawBoardFrame(left, top, boardWidth, boardHeight, cell, pulse, accent);
+    this.drawStageElements(game, time);
     context.restore();
   }
 
@@ -373,6 +374,68 @@ export class Renderer {
     context.restore();
   }
 
+  drawStageElements(game, time) {
+    const { left, top, cell, boardWidth, boardHeight } = this.layout;
+    const padding = Math.max(8, cell * 0.17);
+    const startX = left + cell * 0.38;
+    const endX = left + boardWidth - cell * 0.38;
+    const stageCount = game.levelIndex + 2;
+    const speed = 0.00016 + game.levelIndex * 0.000055;
+    const phase = this.reduceMotion ? 0.2 : (time * speed) % 1;
+    const context = this.context;
+
+    context.save();
+    context.lineWidth = 1;
+    for (const [railY, offset] of [
+      [top - padding * 0.55, 0],
+      [top + boardHeight + padding * 0.55, 0.42]
+    ]) {
+      context.strokeStyle = `rgba(${game.level.accent}, 0.24)`;
+      context.beginPath();
+      context.moveTo(startX, railY);
+      context.lineTo(endX, railY);
+      context.stroke();
+
+      for (let node = 0; node < stageCount; node += 1) {
+        const nodeX = startX + ((node + 0.5) / stageCount) * (endX - startX);
+        context.fillStyle = `rgba(${game.level.accent}, 0.42)`;
+        context.beginPath();
+        context.arc(nodeX, railY, Math.max(1.2, cell * 0.025), 0, Math.PI * 2);
+        context.fill();
+      }
+
+      const beamX = startX + ((phase + offset) % 1) * (endX - startX);
+      const beamGlow = context.createRadialGradient(beamX, railY, 0, beamX, railY, cell * 0.18);
+      beamGlow.addColorStop(0, `rgba(${game.level.accent}, 0.86)`);
+      beamGlow.addColorStop(1, `rgba(${game.level.accent}, 0)`);
+      context.fillStyle = beamGlow;
+      context.beginPath();
+      context.arc(beamX, railY, cell * 0.18, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#e8fbff";
+      context.beginPath();
+      context.arc(beamX, railY, Math.max(1.5, cell * 0.035), 0, Math.PI * 2);
+      context.fill();
+    }
+
+    if (game.level.environment === "vault") {
+      const cornerSize = cell * 0.12;
+      for (const cornerX of [left + cell * 0.22, left + boardWidth - cell * 0.22]) {
+        for (const cornerY of [top - padding * 0.55, top + boardHeight + padding * 0.55]) {
+          context.strokeStyle = `rgba(${game.level.accent}, 0.7)`;
+          context.beginPath();
+          context.moveTo(cornerX - cornerSize, cornerY);
+          context.lineTo(cornerX, cornerY - cornerSize);
+          context.lineTo(cornerX + cornerSize, cornerY);
+          context.lineTo(cornerX, cornerY + cornerSize);
+          context.closePath();
+          context.stroke();
+        }
+      }
+    }
+    context.restore();
+  }
+
   drawParticles(time) {
     const context = this.particleContext;
     context.clearRect(0, 0, this.particleWidth, this.particleHeight);
@@ -467,7 +530,7 @@ export class Renderer {
     context.fillText("READY TO CONNECT", centerX, centerY + cell * 2.15);
     context.fillStyle = COLORS.muted;
     context.font = `400 ${Math.max(10, cell * 0.17)}px "DM Mono", monospace`;
-    context.fillText("THREE CIRCUITS // ONE SIGNAL", centerX, centerY + cell * 2.55);
+    context.fillText("FOUR CIRCUITS // ONE SIGNAL", centerX, centerY + cell * 2.55);
     context.restore();
   }
 
