@@ -10,6 +10,7 @@ export class Game {
     this.moves = 0;
     this.selectedMirror = -1;
     this.drag = null;
+    this.hintIndex = -1;
     this.gateProgress = 0;
     this.gateStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
@@ -41,6 +42,7 @@ export class Game {
     this.elements.restart.addEventListener("click", () => this.reset());
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
+    this.elements.hintButton.addEventListener("click", () => this.showHint());
     this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointerDown(event));
     this.elements.canvas.addEventListener("pointermove", (event) => this.handlePointerMove(event));
     this.elements.canvas.addEventListener("pointerup", (event) => this.handlePointerUp(event));
@@ -136,6 +138,9 @@ export class Game {
     this.moves = 0;
     this.selectedMirror = -1;
     this.drag = null;
+    this.hintIndex = -1;
+    this.elements.hintMessage.textContent = "";
+    this.elements.hintMessage.hidden = true;
     this.gateProgress = 0;
     this.gateStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
@@ -259,6 +264,11 @@ export class Game {
     }
     if (this.state !== "playing") return;
     const key = event.key.toLowerCase();
+    if (key === "h") {
+      event.preventDefault();
+      if (!event.repeat) this.showHint();
+      return;
+    }
     if (event.shiftKey && key.startsWith("arrow")) {
       event.preventDefault();
       const direction = {
@@ -367,6 +377,21 @@ export class Game {
     mirror.feedbackAt = performance.now();
   }
 
+  showHint() {
+    if (this.state !== "playing" && this.state !== "paused") return;
+    const hints = this.level.hints || [];
+    if (hints.length === 0) {
+      this.announce("No hint is available for this sector.");
+      return;
+    }
+
+    this.hintIndex = (this.hintIndex + 1) % hints.length;
+    const hint = `HINT ${this.hintIndex + 1}/${hints.length}: ${hints[this.hintIndex]}`;
+    this.elements.hintMessage.textContent = hint;
+    this.elements.hintMessage.hidden = false;
+    this.announce(hint);
+  }
+
   blockedCells() {
     return [
       ...this.level.mirrors,
@@ -457,6 +482,31 @@ export class Game {
     this.elements.pause.textContent = this.state === "paused" ? "Resume" : "Pause";
     this.elements.continue.hidden = this.state !== "complete" || this.isFinalLevel;
     this.elements.restart.disabled = this.state === "title";
+    this.elements.hintButton.disabled = this.state !== "playing" && this.state !== "paused";
+    this.updateObjective();
+  }
+
+  updateObjective() {
+    let phase = this.level.challenge;
+    let message = this.level.objective;
+    if (this.state === "title") {
+      phase = "SYSTEM STANDBY";
+      message = "Route the cyan E1 beam to the receiver.";
+    } else if (this.state === "paused") {
+      phase = "SYSTEM PAUSED";
+      message = "Resume when you are ready to continue the alignment.";
+    } else if (this.state === "opening") {
+      phase = "RECEIVER ONLINE // GATE OPENING";
+      message = "Signal confirmed. The security gate is lifting.";
+    } else if (this.state === "complete") {
+      phase = "GATE CLEAR // OBJECTIVE COMPLETE";
+      message = this.isFinalLevel
+        ? "All sectors are online. Signal unlocked."
+        : "Alignment complete. Continue to the next sector.";
+    }
+    this.elements.objectiveStrip.dataset.phase = this.state;
+    this.elements.objectivePhase.textContent = phase;
+    this.elements.objectiveMessage.textContent = message;
   }
 
   updateStartScreen(isTitle) {

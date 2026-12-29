@@ -222,7 +222,7 @@
           <div class="tutorial-controls" aria-label="Control reference">
             <section class="tutorial-control-card">
               <span class="tutorial-control-icon" aria-hidden="true">⌨</span>
-              <div><h4>Keyboard</h4><p>WASD / arrows move<br><kbd>Q</kbd> / <kbd>E</kbd> select · <kbd>R</kbd> / <kbd>Space</kbd> rotate<br><kbd>Shift</kbd> + arrows move mirror · <kbd>Esc</kbd> pause</p></div>
+              <div><h4>Keyboard</h4><p>WASD / arrows move<br><kbd>Q</kbd> / <kbd>E</kbd> select · <kbd>R</kbd> / <kbd>Space</kbd> rotate<br><kbd>Shift</kbd> + arrows move mirror · <kbd>H</kbd> hint · <kbd>Esc</kbd> pause</p></div>
             </section>
             <section class="tutorial-control-card">
               <span class="tutorial-control-icon mouse-icon" aria-hidden="true">●</span>
@@ -263,6 +263,18 @@
             <h1>Route the beam.<br><span>Unlock the signal.</span></h1>
           </div>
           <p class="instructions">Move with WASD / arrows or click an open tile.<br class="desktop-break"> Route cyan E1 to the receiver to charge its light and open the security gate; E2/E3 are auxiliary.</p>
+        </section>
+
+        <section class="objective-strip" data-phase="playing" aria-label="Current objective">
+          <span class="objective-beacon" aria-hidden="true"></span>
+          <div class="objective-copy">
+            <p id="objective-phase" class="objective-phase">WARM-UP // ONE REFLECTION</p>
+            <p id="objective-message" class="objective-message">Turn the lower mirror to guide cyan E1 upward into the receiver.</p>
+            <p id="hint-message" class="hint-message" hidden></p>
+          </div>
+          <button id="hint-button" class="button button-quiet objective-hint" type="button" aria-label="Show the next progressive puzzle hint">
+            Hint <kbd>H</kbd>
+          </button>
         </section>
 
         <section class="board-wrap" aria-label="Laser Lock game board">

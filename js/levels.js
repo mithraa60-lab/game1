@@ -3,20 +3,32 @@ export const GRID = Object.freeze({ columns: 9, rows: 7 });
 export const LEVELS = Object.freeze([
   {
     name: "First Contact",
+    challenge: "WARM-UP // ONE REFLECTION",
+    objective: "Turn the lower mirror to guide cyan E1 upward into the receiver.",
+    hints: [
+      "Start with the mirror directly in E1's path near the lower-left.",
+      "Rotate that mirror once. Its new angle sends the beam up to the receiver."
+    ],
     emitters: [
       { x: 0, y: 5, direction: "right" },
       { x: 0, y: 3, direction: "right" },
       { x: 8, y: 5, direction: "left" }
     ],
-    receiver: { x: 8, y: 1 },
+    receiver: { x: 3, y: 1 },
     mirrors: [
       { x: 3, y: 5, slash: false },
-      { x: 3, y: 1, slash: false },
+      { x: 6, y: 1, slash: false },
       { x: 6, y: 4, slash: true }
     ]
   },
   {
     name: "Cold Current",
+    challenge: "ADVANCED // TWO REFLECTIONS",
+    objective: "Route cyan E1 down the upper lane, then right into the lower receiver.",
+    hints: [
+      "The upper mirror must bend E1 down toward the second mirror.",
+      "Turn the lower mirror so the downward beam reflects right."
+    ],
     emitters: [
       { x: 0, y: 1, direction: "right" },
       { x: 0, y: 3, direction: "right" },
@@ -31,16 +43,23 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Final Alignment",
+    challenge: "EXPERT // THREE REFLECTIONS",
+    objective: "Link three mirrors across the lower lane to reach the upper receiver.",
+    hints: [
+      "The first mirror should redirect E1 down into the lower lane.",
+      "The second mirror must turn the beam right toward the far mirror.",
+      "Rotate the far mirror so it sends the beam up into the receiver."
+    ],
     emitters: [
       { x: 0, y: 3, direction: "right" },
       { x: 0, y: 1, direction: "right" },
       { x: 8, y: 3, direction: "left" }
     ],
-    receiver: { x: 8, y: 5 },
+    receiver: { x: 6, y: 0 },
     mirrors: [
       { x: 2, y: 3, slash: true },
       { x: 2, y: 5, slash: true },
-      { x: 6, y: 2, slash: false }
+      { x: 6, y: 5, slash: false }
     ]
   }
 ]);
