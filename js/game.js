@@ -30,6 +30,7 @@ export class Game {
     this.tutorialStep = 0;
     this.animationFrame = 0;
     this.startScreenTimeout = 0;
+    this.notificationTimeout = 0;
     this.lastFrameTime = null;
     this.collisionAnnounced = false;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
@@ -543,6 +544,7 @@ export class Game {
   refreshBeams() {
     this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
+    this.updateSignalDisplay();
     if (this.level.receivers && this.state === "playing") this.updateObjective();
     if (this.state === "playing" && this.areReceiversSynchronized()) {
       this.state = "detecting";
@@ -587,6 +589,7 @@ export class Game {
       this.levelScore = Math.max(100, 1000 - excessMoves * 150);
       this.stars = this.levelScore >= 950 ? 3 : this.levelScore >= 650 ? 2 : 1;
       this.totalScore += this.levelScore;
+      this.updateReadout();
       const timeLeft = this.countdownTotalMs > 0
         ? ` ${Math.ceil(this.countdownRemainingMs / 1000)} seconds remaining.`
         : "";
@@ -639,7 +642,29 @@ export class Game {
 
   updateReadout() {
     this.elements.levelReadout.textContent = `${String(this.levelIndex + 1).padStart(2, "0")} / ${String(LEVELS.length).padStart(2, "0")}`;
+    this.elements.levelName.textContent = this.level.name;
     this.elements.movesReadout.textContent = String(this.moves).padStart(2, "0");
+    this.elements.scoreReadout.textContent = String(this.totalScore).padStart(5, "0");
+    this.updateSignalDisplay();
+  }
+
+  updateSignalDisplay() {
+    const receivers = this.getReceivers();
+    const activeCount = receivers.filter((receiver) => this.isReceiverActive(receiver)).length;
+    const percent = receivers.length === 0 ? 0 : Math.round((activeCount / receivers.length) * 100);
+    const signalState = `${activeCount}/${receivers.length}`;
+    if (this.elements.energyMeter.dataset.signalState === signalState) return;
+
+    this.elements.energyMeter.dataset.signalState = signalState;
+    this.elements.energyMeter.setAttribute("aria-valuenow", String(percent));
+    this.elements.energyMeter.setAttribute(
+      "aria-valuetext",
+      `${activeCount} of ${receivers.length} assigned receivers aligned`
+    );
+    this.elements.energyReadout.textContent = `${String(percent).padStart(2, "0")}%`;
+    const segments = this.elements.energyMeter.querySelectorAll(".energy-segment");
+    const litCount = Math.round((percent / 100) * segments.length);
+    segments.forEach((segment, index) => segment.classList.toggle("is-lit", index < litCount));
   }
 
   updateCountdown(delta) {
@@ -667,9 +692,22 @@ export class Game {
   }
 
   updateCountdownDisplay() {
-    const isVisible = this.countdownTotalMs > 0 && this.state !== "title" && this.state !== "transition-out";
+    const isVisible = this.state !== "title" && this.state !== "transition-out";
     this.elements.countdownTimer.hidden = !isVisible;
     if (!isVisible) return;
+
+    const isTimed = this.countdownTotalMs > 0;
+    this.elements.countdownTimer.dataset.timed = String(isTimed);
+    if (!isTimed) {
+      if (this.elements.countdownStatus.textContent !== "NO LIMIT") {
+        this.elements.countdownStatus.textContent = "NO LIMIT";
+      }
+      this.elements.countdownValue.textContent = "∞";
+      this.elements.countdownTimer.setAttribute("aria-label", "No time limit");
+      this.elements.countdownTimer.removeAttribute("data-urgency");
+      this.elements.countdownFill.style.transform = "scaleX(1)";
+      return;
+    }
 
     const seconds = Math.ceil(this.countdownRemainingMs / 1000);
     if (seconds !== this.countdownLastSecond) {
@@ -679,11 +717,17 @@ export class Game {
         `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
       this.elements.countdownTimer.setAttribute(
         "aria-label",
-        `Time remaining: ${minutes > 0 ? `${minutes} minute${minutes === 1 ? "" : "s"} ` : ""}${remainder} second${remainder === 1 ? "" : "s"}`
+        this.state === "failed"
+          ? "Time expired."
+          : `Time remaining: ${minutes > 0 ? `${minutes} minute${minutes === 1 ? "" : "s"} ` : ""}${remainder} second${remainder === 1 ? "" : "s"}`
       );
       this.countdownLastSecond = seconds;
     }
 
+    const timerStatus = this.state === "failed" ? "EXPIRED" : "REMAINING";
+    if (this.elements.countdownStatus.textContent !== timerStatus) {
+      this.elements.countdownStatus.textContent = timerStatus;
+    }
     const urgency = seconds <= 10 ? "critical" : seconds <= 20 ? "warning" : "normal";
     this.elements.countdownTimer.dataset.urgency = urgency;
     this.elements.countdownFill.style.transform = `scaleX(${this.countdownRemainingMs / this.countdownTotalMs})`;
@@ -773,6 +817,21 @@ export class Game {
 
   announce(message) {
     this.elements.status.textContent = message;
+    const notification = this.elements.notification;
+    this.elements.notificationText.textContent = message;
+    window.clearTimeout(this.notificationTimeout);
+    notification.hidden = false;
+    notification.classList.remove("is-visible");
+    window.requestAnimationFrame(() => {
+      if (!notification.hidden) notification.classList.add("is-visible");
+    });
+    this.notificationTimeout = window.setTimeout(() => {
+      notification.classList.remove("is-visible");
+      this.notificationTimeout = window.setTimeout(() => {
+        notification.hidden = true;
+        this.notificationTimeout = 0;
+      }, 180);
+    }, 2400);
   }
 
   loop(time) {
@@ -808,6 +867,7 @@ export class Game {
   destroy() {
     cancelAnimationFrame(this.animationFrame);
     window.clearTimeout(this.startScreenTimeout);
+    window.clearTimeout(this.notificationTimeout);
     this.renderer.destroy();
   }
 }

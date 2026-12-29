@@ -247,12 +247,47 @@
           <span class="brand-mark" aria-hidden="true">⌁</span>
           <span>LASER<span class="brand-accent">LOCK</span></span>
         </a>
-        <div class="readout" aria-label="Puzzle status">
-          <span class="readout-label">SECTOR</span>
-          <strong id="level-readout">01 / 05</strong>
-          <span class="readout-divider" aria-hidden="true"></span>
-          <span class="readout-label">ROTATIONS</span>
-          <strong id="moves-readout">00</strong>
+        <div class="hud" aria-label="Game HUD">
+          <section class="hud-card hud-level" aria-label="Current sector">
+            <span class="hud-icon hud-icon-level" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 20.5 12 12 20.5 3.5 12 12 3.5Z" stroke="currentColor" stroke-width="1.5"/><path d="M12 7.5 16.5 12 12 16.5 7.5 12 12 7.5Z" stroke="currentColor" stroke-width="1.2"/></svg>
+            </span>
+            <div class="hud-copy">
+              <span class="hud-label">SECTOR</span>
+              <strong id="level-readout" class="hud-value">01 / 05</strong>
+              <span id="level-name" class="hud-secondary">First Contact</span>
+            </div>
+            <span class="hud-moves"><span>ROT</span><strong id="moves-readout">00</strong></span>
+          </section>
+          <section class="hud-card hud-score" aria-label="Total score">
+            <span class="hud-icon hud-icon-score" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.43 1.08 6.27L12 17.14l-5.63 2.96 1.08-6.27L2.9 9.4l6.3-.91L12 2.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </span>
+            <div class="hud-copy">
+              <span class="hud-label">TOTAL SCORE</span>
+              <strong id="score-readout" class="hud-value">00000</strong>
+            </div>
+          </section>
+          <section class="hud-card hud-energy" aria-label="Receiver signal energy">
+            <span class="hud-icon hud-icon-energy" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M13.5 2.8 5.1 13h5.65l-.45 8.2L18.9 11h-5.65l.25-8.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </span>
+            <div class="hud-copy">
+              <div class="hud-energy-heading"><span class="hud-label">ENERGY</span><strong id="energy-readout" class="hud-energy-value">0%</strong></div>
+              <div id="energy-meter" class="energy-meter" role="progressbar" aria-label="Receiver signal energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="energy-segment"></span><span class="energy-segment"></span><span class="energy-segment"></span>
+                <span class="energy-segment"></span><span class="energy-segment"></span><span class="energy-segment"></span>
+              </div>
+            </div>
+          </section>
+          <div id="countdown-timer" class="hud-card hud-timer countdown" role="timer" aria-live="off" aria-label="No time limit" hidden>
+            <span class="hud-icon hud-icon-timer" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M9 2.8h6M12 5v2m0 2v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <div class="countdown-copy"><span class="countdown-label">TIME</span><span id="countdown-status" class="countdown-status">NO LIMIT</span></div>
+            <strong id="countdown-value" class="countdown-value">∞</strong>
+            <span class="countdown-track" aria-hidden="true"><span id="countdown-fill"></span></span>
+          </div>
         </div>
       </header>
 
@@ -272,11 +307,6 @@
             <p id="objective-message" class="objective-message">Turn the lower mirror to guide cyan E1 upward into the receiver.</p>
             <p id="hint-message" class="hint-message" hidden></p>
           </div>
-          <div id="countdown-timer" class="countdown" role="timer" aria-live="off" aria-label="Time remaining: 1 minute 15 seconds" hidden>
-            <span class="countdown-label">TIME LEFT</span>
-            <strong id="countdown-value">01:15</strong>
-            <span class="countdown-track" aria-hidden="true"><span id="countdown-fill"></span></span>
-          </div>
           <button id="hint-button" class="button button-quiet objective-hint" type="button" aria-label="Show the next progressive puzzle hint">
             Hint <kbd>H</kbd>
           </button>
@@ -284,6 +314,10 @@
 
         <section class="board-wrap" aria-label="Laser Lock game board">
           <canvas id="game-canvas" aria-label="Puzzle board. Move the drone with WASD or arrow keys. Press Q or E to select a mirror, R or Space to rotate it, and Shift plus an arrow key to move it. Click or tap open floor to move; click or tap a mirror to rotate it, or drag to reposition it." role="img" tabindex="0"></canvas>
+          <div id="game-notification" class="game-notification" aria-hidden="true" hidden>
+            <span class="notification-mark" aria-hidden="true">⌁</span>
+            <span id="game-notification-text" class="notification-text"></span>
+          </div>
           <div class="board-corner corner-tl" aria-hidden="true"></div>
           <div class="board-corner corner-tr" aria-hidden="true"></div>
           <div class="board-corner corner-bl" aria-hidden="true"></div>
