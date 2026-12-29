@@ -8,6 +8,10 @@ export class Game {
     this.state = "title";
     this.levelIndex = 0;
     this.moves = 0;
+    this.countdownTotalMs = 0;
+    this.countdownRemainingMs = 0;
+    this.countdownLastSecond = null;
+    this.countdownWarningAnnounced = false;
     this.levelScore = 0;
     this.totalScore = 0;
     this.stars = 0;
@@ -131,6 +135,11 @@ export class Game {
       this.start();
       return;
     }
+    if (this.state === "failed") {
+      this.loadLevel("playing");
+      this.announce(`Retrying ${this.level.name}. Route E1 before the timer expires.`);
+      return;
+    }
     this.levelIndex = 0;
     this.totalScore = 0;
     this.transitionName = "";
@@ -150,6 +159,10 @@ export class Game {
   loadLevel(state) {
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.movingObstacles = this.createMovingObstacles(this.level);
+    this.countdownTotalMs = (this.level.timeLimitSeconds || 0) * 1000;
+    this.countdownRemainingMs = this.countdownTotalMs;
+    this.countdownLastSecond = null;
+    this.countdownWarningAnnounced = false;
     this.moves = 0;
     this.levelScore = 0;
     this.stars = 0;
@@ -548,8 +561,11 @@ export class Game {
       this.levelScore = Math.max(100, 1000 - excessMoves * 150);
       this.stars = this.levelScore >= 950 ? 3 : this.levelScore >= 650 ? 2 : 1;
       this.totalScore += this.levelScore;
+      const timeLeft = this.countdownTotalMs > 0
+        ? ` ${Math.ceil(this.countdownRemainingMs / 1000)} seconds remaining.`
+        : "";
       this.announce(
-        `${this.level.name} complete. ${this.stars} ${this.stars === 1 ? "star" : "stars"}, ${this.levelScore} points. Total score ${this.totalScore}.`
+        `${this.level.name} complete. ${this.stars} ${this.stars === 1 ? "star" : "stars"}, ${this.levelScore} points. Total score ${this.totalScore}.${timeLeft}`
       );
       this.updateControls();
     }
@@ -597,6 +613,53 @@ export class Game {
     this.elements.movesReadout.textContent = String(this.moves).padStart(2, "0");
   }
 
+  updateCountdown(delta) {
+    if (this.state !== "playing" || this.countdownTotalMs <= 0) return;
+    const previous = this.countdownRemainingMs;
+    this.countdownRemainingMs = Math.max(0, previous - Math.max(0, delta) * 1000);
+    this.updateCountdownDisplay();
+
+    if (
+      !this.countdownWarningAnnounced &&
+      previous > 15000 &&
+      this.countdownRemainingMs <= 15000 &&
+      this.countdownRemainingMs > 0
+    ) {
+      this.countdownWarningAnnounced = true;
+      this.announce("15 seconds remaining. Complete the receiver alignment now.");
+    }
+    if (this.countdownRemainingMs > 0) return;
+
+    this.state = "failed";
+    this.player.stop();
+    this.drag = null;
+    this.updateControls();
+    this.announce("Time expired. Retry Cold Current to attempt the timed objective again.");
+  }
+
+  updateCountdownDisplay() {
+    const isVisible = this.countdownTotalMs > 0 && this.state !== "title" && this.state !== "transition-out";
+    this.elements.countdownTimer.hidden = !isVisible;
+    if (!isVisible) return;
+
+    const seconds = Math.ceil(this.countdownRemainingMs / 1000);
+    if (seconds !== this.countdownLastSecond) {
+      const minutes = Math.floor(seconds / 60);
+      const remainder = seconds % 60;
+      this.elements.countdownValue.textContent =
+        `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+      this.elements.countdownTimer.setAttribute(
+        "aria-label",
+        `Time remaining: ${minutes > 0 ? `${minutes} minute${minutes === 1 ? "" : "s"} ` : ""}${remainder} second${remainder === 1 ? "" : "s"}`
+      );
+      this.countdownLastSecond = seconds;
+    }
+
+    const urgency = seconds <= 10 ? "critical" : seconds <= 20 ? "warning" : "normal";
+    this.elements.countdownTimer.dataset.urgency = urgency;
+    this.elements.countdownFill.style.transform = `scaleX(${this.countdownRemainingMs / this.countdownTotalMs})`;
+  }
+
   updateControls() {
     this.elements.app.dataset.state = this.state;
     const isTitle = this.state === "title";
@@ -609,8 +672,10 @@ export class Game {
     this.elements.pause.textContent = this.state === "paused" ? "Resume" : "Pause";
     this.elements.continue.hidden = this.state !== "complete" || this.isFinalLevel;
     this.elements.restart.disabled = this.state === "title";
+    this.elements.restart.textContent = this.state === "failed" ? "Retry sector" : "Reset";
     this.elements.hintButton.disabled = this.state !== "playing" && this.state !== "paused";
     this.updateObjective();
+    this.updateCountdownDisplay();
   }
 
   updateObjective() {
@@ -633,6 +698,9 @@ export class Game {
       message = this.isFinalLevel
         ? "All sectors are online. Signal unlocked."
         : `${this.stars} star rating · ${this.levelScore} points. Continue to the next sector.`;
+    } else if (this.state === "failed") {
+      phase = "COUNTDOWN EXPIRED // SECTOR LOCKED";
+      message = "Time is up. Retry Cold Current to restart the timed objective.";
     } else if (this.state === "transition-out" || this.state === "transition-in") {
       phase = "SECTOR TRANSITION";
       message = `Preparing ${this.transitionName || this.level.name}.`;
@@ -679,16 +747,19 @@ export class Game {
     this.updateCompletionSequence(time);
     this.updateLevelTransition(time);
     if (this.state === "playing") {
-      this.updateMovingObstacles(Math.min(delta, 0.05));
-      if (this.movingObstacles.length > 0) {
-        this.refreshBeams();
-      }
+      this.updateCountdown(delta);
       if (this.state === "playing") {
-        const collision = this.player.update(delta, this.blockedCells());
-        if (collision && !this.collisionAnnounced) {
-          this.announce("The drone reached a solid obstacle.");
+        this.updateMovingObstacles(Math.min(delta, 0.05));
+        if (this.movingObstacles.length > 0) {
+          this.refreshBeams();
         }
-        this.collisionAnnounced = collision;
+        if (this.state === "playing") {
+          const collision = this.player.update(delta, this.blockedCells());
+          if (collision && !this.collisionAnnounced) {
+            this.announce("The drone reached a solid obstacle.");
+          }
+          this.collisionAnnounced = collision;
+        }
       }
     }
     this.renderer.render(this, time);

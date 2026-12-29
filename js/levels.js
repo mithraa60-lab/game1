@@ -29,10 +29,11 @@ export const LEVELS = Object.freeze([
     accent: "112, 160, 255",
     environment: "cryo",
     parMoves: 2,
-    challenge: "ADVANCED // TWO REFLECTIONS",
-    objective: "Route cyan E1 down the upper lane, then right into the lower receiver. Time drone movement around the shifting pylons.",
+    challenge: "TIMED // TWO REFLECTIONS IN 01:15",
+    objective: "Route cyan E1 into the lower receiver within 75 seconds. Time drone movement around the shifting pylons.",
+    timeLimitSeconds: 75,
     hints: [
-      "The center and right-side pylons move continuously. They block the drone and stop auxiliary beams, so watch for a clear route.",
+      "You have 75 seconds. The center and right-side pylons move continuously, blocking the drone and auxiliary beams.",
       "The upper mirror must bend E1 down toward the second mirror.",
       "Turn the lower mirror so the downward beam reflects right."
     ],

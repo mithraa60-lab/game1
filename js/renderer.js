@@ -125,6 +125,9 @@ export class Renderer {
     this.drawPlayer(game.player, time);
 
     if (game.state === "paused") this.drawOverlay("SYSTEM PAUSED", "Resume when you're ready");
+    if (game.state === "failed") {
+      this.drawOverlay("TIME EXPIRED", "Retry Cold Current to restore the countdown.");
+    }
     if (game.state === "complete") {
       this.drawOverlay(
         game.isFinalLevel ? "SIGNAL UNLOCKED" : "ALIGNMENT COMPLETE",
@@ -974,6 +977,7 @@ export class Renderer {
     const context = this.context;
     const centerX = left + boardWidth / 2;
     const centerY = top + boardHeight / 2;
+    const timedOut = title === "TIME EXPIRED";
     const elapsed = game ? Math.max(0, time - game.completedAt) : 0;
     const overlayAlpha = game
       ? this.reduceMotion ? 0.76 : Math.min(0.76, elapsed / 280 * 0.76)
@@ -982,9 +986,13 @@ export class Renderer {
     context.fillStyle = `rgba(5, 10, 19, ${overlayAlpha})`;
     context.fillRect(left, top, boardWidth, boardHeight);
     context.textAlign = "center";
-    context.fillStyle = COLORS.cyan;
+    context.fillStyle = timedOut ? "#ff9186" : COLORS.cyan;
     context.font = '500 10px "DM Mono", monospace';
-    context.fillText("CIRCUIT STATUS // VERIFIED", centerX, centerY - (game ? 49 : 13));
+    context.fillText(
+      timedOut ? "MISSION WINDOW CLOSED" : "CIRCUIT STATUS // VERIFIED",
+      centerX,
+      centerY - (game ? 49 : 13)
+    );
     context.fillStyle = COLORS.text;
     context.font = `600 ${Math.max(17, this.layout.cell * (game ? 0.3 : 0.34))}px "Space Grotesk", sans-serif`;
     context.fillText(title, centerX, centerY + (game ? -19 : 17));
