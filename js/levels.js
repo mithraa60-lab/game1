@@ -30,8 +30,9 @@ export const LEVELS = Object.freeze([
     environment: "cryo",
     parMoves: 2,
     challenge: "ADVANCED // TWO REFLECTIONS",
-    objective: "Route cyan E1 down the upper lane, then right into the lower receiver.",
+    objective: "Route cyan E1 down the upper lane, then right into the lower receiver. Time drone movement around the shifting pylons.",
     hints: [
+      "The center and right-side pylons move continuously. They block the drone and stop auxiliary beams, so watch for a clear route.",
       "The upper mirror must bend E1 down toward the second mirror.",
       "Turn the lower mirror so the downward beam reflects right."
     ],
@@ -45,6 +46,32 @@ export const LEVELS = Object.freeze([
       { x: 3, y: 1, slash: true },
       { x: 3, y: 5, slash: true },
       { x: 6, y: 3, slash: false }
+    ],
+    movingObstacles: [
+      {
+        id: "sweep-pylon",
+        axis: "x",
+        centerX: 2.1,
+        centerY: 3.5,
+        min: 1.55,
+        max: 5.4,
+        width: 0.56,
+        height: 0.62,
+        speed: 0.72,
+        direction: 1
+      },
+      {
+        id: "lift-pylon",
+        axis: "y",
+        centerX: 7.5,
+        centerY: 3.2,
+        min: 2.25,
+        max: 4.55,
+        width: 0.56,
+        height: 0.56,
+        speed: 0.48,
+        direction: -1
+      }
     ]
   },
   {
@@ -134,7 +161,8 @@ function rayBoxDistance(origin, direction, box) {
   let exit = Infinity;
   for (const axis of ["x", "y"]) {
     const minimum = box[axis];
-    const maximum = minimum + 1;
+    const size = axis === "x" ? box.width ?? 1 : box.height ?? 1;
+    const maximum = minimum + size;
     if (Math.abs(direction[axis]) < EPSILON) {
       if (origin[axis] < minimum || origin[axis] > maximum) return Infinity;
       continue;
@@ -186,7 +214,7 @@ function appendTraversedCells(cells, origin, endpoint) {
   }
 }
 
-export function traceBeam(level, emitter = levelEmitters(level)[0]) {
+export function traceBeam(level, emitter = levelEmitters(level)[0], obstacles = level.obstacles || []) {
   const cells = [{ x: emitter.x, y: emitter.y }];
   const path = [{ x: emitter.x + 0.5, y: emitter.y + 0.5 }];
   const visited = new Set();
@@ -233,7 +261,7 @@ export function traceBeam(level, emitter = levelEmitters(level)[0]) {
         object: candidate
       })),
       { type: "receiver", object: level.receiver },
-      ...(level.obstacles || []).map((obstacle) => ({ type: "obstacle", object: obstacle }))
+      ...obstacles.map((obstacle) => ({ type: "obstacle", object: obstacle }))
     ]) {
       const distance = rayBoxDistance(origin, direction, object.object);
       if (distance < nearest.distance) nearest = { distance, ...object };
@@ -258,6 +286,6 @@ export function traceBeam(level, emitter = levelEmitters(level)[0]) {
   return finish("loop");
 }
 
-export function traceBeams(level) {
-  return levelEmitters(level).map((emitter) => traceBeam(level, emitter));
+export function traceBeams(level, obstacles = level.obstacles || []) {
+  return levelEmitters(level).map((emitter) => traceBeam(level, emitter, obstacles));
 }

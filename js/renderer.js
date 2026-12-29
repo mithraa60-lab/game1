@@ -94,6 +94,7 @@ export class Renderer {
     this.drawRoom(game, time);
     this.drawSecurityGate(game, time);
     this.drawGrid();
+    this.drawMovingObstacleTracks(game, time);
     const signalActive = game.beam.hit;
     const gateOpen = game.state === "opening" || game.state === "complete";
     const beamCharged = game.state === "detecting" || gateOpen;
@@ -106,6 +107,7 @@ export class Renderer {
       game.detectionProgress,
       game.state === "detecting"
     );
+    this.drawMovingObstacles(game, time);
     game.level.mirrors.forEach((mirror, index) => {
       const dragging = game.drag && game.drag.index === index && game.drag.moved;
       this.drawMirror(mirror, index === game.selectedMirror, time, dragging ? 0.3 : 1);
@@ -532,6 +534,105 @@ export class Renderer {
     context.font = `400 ${Math.max(10, cell * 0.17)}px "DM Mono", monospace`;
     context.fillText("FOUR CIRCUITS // ONE SIGNAL", centerX, centerY + cell * 2.55);
     context.restore();
+  }
+
+  drawMovingObstacleTracks(game, time) {
+    if (!game.movingObstacles || game.movingObstacles.length === 0) return;
+    const { left, top, cell } = this.layout;
+    const context = this.context;
+    const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.004) + 1) * 0.5;
+
+    context.save();
+    for (const obstacle of game.movingObstacles) {
+      const horizontal = obstacle.axis === "x";
+      const firstX = left + (horizontal ? obstacle.min : obstacle.centerX) * cell;
+      const firstY = top + (horizontal ? obstacle.centerY : obstacle.min) * cell;
+      const lastX = left + (horizontal ? obstacle.max : obstacle.centerX) * cell;
+      const lastY = top + (horizontal ? obstacle.centerY : obstacle.max) * cell;
+      context.strokeStyle = `rgba(255, 190, 105, ${0.22 + pulse * 0.18})`;
+      context.lineWidth = Math.max(2, cell * 0.05);
+      context.setLineDash([cell * 0.12, cell * 0.1]);
+      context.beginPath();
+      context.moveTo(firstX, firstY);
+      context.lineTo(lastX, lastY);
+      context.stroke();
+      context.setLineDash([]);
+
+      for (const [x, y] of [[firstX, firstY], [lastX, lastY]]) {
+        context.fillStyle = `rgba(255, 211, 144, ${0.48 + pulse * 0.4})`;
+        context.beginPath();
+        context.arc(x, y, Math.max(2, cell * 0.045), 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    context.restore();
+  }
+
+  drawMovingObstacles(game, time) {
+    if (!game.movingObstacles || game.movingObstacles.length === 0) return;
+    const { left, top, cell } = this.layout;
+    const context = this.context;
+    const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.006) + 1) * 0.5;
+
+    for (const obstacle of game.movingObstacles) {
+      const x = left + obstacle.x * cell;
+      const y = top + obstacle.y * cell;
+      const width = obstacle.width * cell;
+      const height = obstacle.height * cell;
+      const centerX = x + width / 2;
+      const centerY = y + height / 2;
+
+      context.save();
+      context.fillStyle = "rgba(1, 5, 12, 0.65)";
+      context.beginPath();
+      context.ellipse(centerX, centerY + height * 0.38, width * 0.72, height * 0.28, 0, 0, Math.PI * 2);
+      context.fill();
+
+      const shell = context.createLinearGradient(x, y, x + width, y + height);
+      shell.addColorStop(0, "#7b5940");
+      shell.addColorStop(0.45, "#26364a");
+      shell.addColorStop(1, "#111c2c");
+      context.fillStyle = shell;
+      context.strokeStyle = `rgba(255, 190, 105, ${0.62 + pulse * 0.32})`;
+      context.lineWidth = Math.max(1, cell * 0.025);
+      context.shadowColor = "#ffb65e";
+      context.shadowBlur = 5 + pulse * 8;
+      context.beginPath();
+      context.roundRect(x, y, width, height, cell * 0.09);
+      context.fill();
+      context.stroke();
+      context.shadowBlur = 0;
+
+      context.fillStyle = `rgba(255, 195, 115, ${0.55 + pulse * 0.35})`;
+      context.fillRect(x + width * 0.16, y + height * 0.15, width * 0.12, height * 0.7);
+      context.fillRect(x + width * 0.72, y + height * 0.15, width * 0.12, height * 0.7);
+      context.fillStyle = `rgba(213, 244, 255, ${0.62 + pulse * 0.32})`;
+      context.beginPath();
+      context.arc(centerX, centerY, Math.max(2, Math.min(width, height) * 0.13), 0, Math.PI * 2);
+      context.fill();
+
+      const direction = obstacle.direction;
+      context.strokeStyle = `rgba(255, 232, 198, ${0.46 + pulse * 0.35})`;
+      context.lineWidth = Math.max(1.2, cell * 0.03);
+      context.beginPath();
+      if (obstacle.axis === "x") {
+        const arrowX = centerX + direction * width * 0.2;
+        context.moveTo(arrowX - direction * width * 0.1, centerY);
+        context.lineTo(arrowX + direction * width * 0.1, centerY);
+        context.lineTo(arrowX + direction * width * 0.03, centerY - height * 0.11);
+        context.moveTo(arrowX + direction * width * 0.1, centerY);
+        context.lineTo(arrowX + direction * width * 0.03, centerY + height * 0.11);
+      } else {
+        const arrowY = centerY + direction * height * 0.2;
+        context.moveTo(centerX, arrowY - direction * height * 0.1);
+        context.lineTo(centerX, arrowY + direction * height * 0.1);
+        context.lineTo(centerX - width * 0.11, arrowY + direction * height * 0.03);
+        context.moveTo(centerX, arrowY + direction * height * 0.1);
+        context.lineTo(centerX + width * 0.11, arrowY + direction * height * 0.03);
+      }
+      context.stroke();
+      context.restore();
+    }
   }
 
   drawBeam(beam, complete, time, beamIndex) {

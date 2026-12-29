@@ -203,8 +203,8 @@ export class Player {
     }
 
     for (const obstacle of obstacles) {
-      const closestX = Math.max(obstacle.x, Math.min(x, obstacle.x + 1));
-      const closestY = Math.max(obstacle.y, Math.min(y, obstacle.y + 1));
+      const closestX = Math.max(obstacle.x, Math.min(x, obstacle.x + (obstacle.width || 1)));
+      const closestY = Math.max(obstacle.y, Math.min(y, obstacle.y + (obstacle.height || 1)));
       const xDistance = x - closestX;
       const yDistance = y - closestY;
       if (xDistance * xDistance + yDistance * yDistance < this.radius * this.radius) return false;
@@ -213,7 +213,14 @@ export class Player {
   }
 
   isBlocked(x, y, obstacles) {
-    return obstacles.some((obstacle) => obstacle.x === x && obstacle.y === y);
+    return obstacles.some((obstacle) => {
+      const width = obstacle.width || 1;
+      const height = obstacle.height || 1;
+      return obstacle.x < x + 1 &&
+        obstacle.x + width > x &&
+        obstacle.y < y + 1 &&
+        obstacle.y + height > y;
+    });
   }
 
   cellKey(x, y) {

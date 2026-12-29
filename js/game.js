@@ -29,7 +29,8 @@ export class Game {
     this.lastFrameTime = null;
     this.collisionAnnounced = false;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
-    this.beams = traceBeams(this.level);
+    this.movingObstacles = this.createMovingObstacles(this.level);
+    this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
     this.bindEvents();
     this.updateControls();
@@ -148,6 +149,7 @@ export class Game {
 
   loadLevel(state) {
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
+    this.movingObstacles = this.createMovingObstacles(this.level);
     this.moves = 0;
     this.levelScore = 0;
     this.stars = 0;
@@ -166,7 +168,7 @@ export class Game {
     this.player = new Player({ x: 1, y: 5 });
     this.collisionAnnounced = false;
     this.state = state;
-    this.beams = traceBeams(this.level);
+    this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
     this.updateReadout();
     this.updateControls();
@@ -188,6 +190,14 @@ export class Game {
         };
       })
     };
+  }
+
+  createMovingObstacles(level) {
+    return (level.movingObstacles || []).map((definition) => ({
+      ...definition,
+      x: definition.centerX - definition.width / 2,
+      y: definition.centerY - definition.height / 2
+    }));
   }
 
   togglePause() {
@@ -370,7 +380,60 @@ export class Game {
     if (this.level.mirrors.some((mirror, mirrorIndex) => mirrorIndex !== index && mirror.x === x && mirror.y === y)) {
       return false;
     }
+    if (this.movingObstacles.some((obstacle) => this.rectanglesOverlap({ x, y, width: 1, height: 1 }, obstacle))) return false;
     return this.player.canOccupy(this.player.x, this.player.y, [{ x, y }]);
+  }
+
+  rectanglesOverlap(first, second) {
+    const firstWidth = first.width ?? 1;
+    const firstHeight = first.height ?? 1;
+    const secondWidth = second.width ?? 1;
+    const secondHeight = second.height ?? 1;
+    return first.x < second.x + secondWidth &&
+      first.x + firstWidth > second.x &&
+      first.y < second.y + secondHeight &&
+      first.y + firstHeight > second.y;
+  }
+
+  updateMovingObstacles(delta) {
+    if (delta <= 0) return;
+    const staticObjects = [...this.level.emitters, this.level.receiver, ...this.level.mirrors];
+    this.movingObstacles.forEach((obstacle, index) => {
+      const axis = obstacle.axis === "x" ? "centerX" : "centerY";
+      let nextPosition = obstacle[axis] + obstacle.speed * delta * obstacle.direction;
+      let nextDirection = obstacle.direction;
+      if (nextPosition < obstacle.min) {
+        nextPosition = obstacle.min;
+        nextDirection = 1;
+      } else if (nextPosition > obstacle.max) {
+        nextPosition = obstacle.max;
+        nextDirection = -1;
+      }
+
+      const candidate = {
+        ...obstacle,
+        [axis]: nextPosition,
+        x: (axis === "centerX" ? nextPosition : obstacle.centerX) - obstacle.width / 2,
+        y: (axis === "centerY" ? nextPosition : obstacle.centerY) - obstacle.height / 2
+      };
+      const overlapsStaticObject = staticObjects.some((object) => this.rectanglesOverlap(candidate, object));
+      const overlapsMovingObstacle = this.movingObstacles.some((other, otherIndex) =>
+        otherIndex !== index && this.rectanglesOverlap(candidate, other)
+      );
+      if (
+        overlapsStaticObject ||
+        overlapsMovingObstacle ||
+        !this.player.canOccupy(this.player.x, this.player.y, [candidate])
+      ) {
+        obstacle.direction = -obstacle.direction;
+        return;
+      }
+
+      obstacle[axis] = nextPosition;
+      obstacle.direction = nextDirection;
+      obstacle.x = candidate.x;
+      obstacle.y = candidate.y;
+    });
   }
 
   placeMirror(index, x, y) {
@@ -416,7 +479,8 @@ export class Game {
     return [
       ...this.level.mirrors,
       ...this.level.emitters,
-      this.level.receiver
+      this.level.receiver,
+      ...this.movingObstacles
     ];
   }
 
@@ -441,7 +505,7 @@ export class Game {
   }
 
   refreshBeams() {
-    this.beams = traceBeams(this.level);
+    this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
     if (this.state === "playing" && this.beam.hit) {
       this.state = "detecting";
@@ -615,11 +679,17 @@ export class Game {
     this.updateCompletionSequence(time);
     this.updateLevelTransition(time);
     if (this.state === "playing") {
-      const collision = this.player.update(delta, this.blockedCells());
-      if (collision && !this.collisionAnnounced) {
-        this.announce("The drone reached a solid obstacle.");
+      this.updateMovingObstacles(Math.min(delta, 0.05));
+      if (this.movingObstacles.length > 0) {
+        this.refreshBeams();
       }
-      this.collisionAnnounced = collision;
+      if (this.state === "playing") {
+        const collision = this.player.update(delta, this.blockedCells());
+        if (collision && !this.collisionAnnounced) {
+          this.announce("The drone reached a solid obstacle.");
+        }
+        this.collisionAnnounced = collision;
+      }
     }
     this.renderer.render(this, time);
     this.animationFrame = requestAnimationFrame(this.loop);
