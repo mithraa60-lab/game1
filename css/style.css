@@ -199,6 +199,7 @@ h1 span {
   font-family: "DM Mono", Consolas, monospace;
   font-size: 9px;
   letter-spacing: 0.09em;
+  line-height: 1.55;
 }
 
 .keycap {
@@ -625,6 +626,7 @@ h1 span {
 
 .start-hint {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   margin: 17px 0 0;

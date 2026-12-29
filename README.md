@@ -12,13 +12,14 @@ Open `index.html` in a modern browser. If your browser restricts JavaScript modu
 
 ## Play
 
-- Select a mirror with **Left/Right Arrow**; press **R** or **Space** to rotate it.
-- Click or tap a mirror to select and rotate it.
+- Move the drone with **WASD** or the **arrow keys**; **Q/E** selects a mirror and **R/Space** rotates it.
+- Click or tap open floor to move the drone; click or tap a mirror to rotate it.
 - Press **Esc** or use **Pause** to pause and resume.
 - Use **Reset** to restart from the first sector.
 - Open **How to play** for animated laser, mirror, receiver, and security-gate tutorials.
 
 The game has three sectors, each with a source, receiver, and rotatable mirrors. Complete each circuit to unlock the next one.
+The drone uses smooth, time-based movement with solid room-edge and device collisions; pointer destinations route around blocked cells.
 
 ## Project structure
 
@@ -27,6 +28,7 @@ index.html       Page structure and accessible controls
 css/style.css    Responsive layout and visual styling
 js/main.js       App entry point and DOM wiring
 js/game.js       Game state, input, and animation loop
+js/player.js     Smooth drone movement, pathfinding, and collisions
 js/renderer.js   Responsive Canvas 2D drawing
 js/levels.js     Level data, grid, and beam tracing
 ```

@@ -1,4 +1,5 @@
 import { LEVELS, traceBeam } from "./levels.js";
+import { Player } from "./player.js";
 
 export class Game {
   constructor(renderer, elements) {
@@ -8,9 +9,12 @@ export class Game {
     this.levelIndex = 0;
     this.moves = 0;
     this.selectedMirror = -1;
+    this.player = new Player({ x: 1, y: 5 });
     this.tutorialStep = 0;
     this.animationFrame = 0;
     this.startScreenTimeout = 0;
+    this.lastFrameTime = null;
+    this.collisionAnnounced = false;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.beam = traceBeam(this.level);
     this.bindEvents();
@@ -34,6 +38,8 @@ export class Game {
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
     this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointer(event));
+    window.addEventListener("keyup", (event) => this.handleKeyUp(event));
+    window.addEventListener("blur", () => this.player.clearInput());
     this.elements.startScreen.addEventListener("transitionend", (event) => {
       if (event.target === this.elements.startScreen && event.propertyName === "opacity" && this.state !== "title") {
         this.hideStartScreen();
@@ -122,6 +128,8 @@ export class Game {
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.moves = 0;
     this.selectedMirror = -1;
+    this.player = new Player({ x: 1, y: 5 });
+    this.collisionAnnounced = false;
     this.state = state;
     this.beam = traceBeam(this.level);
     this.updateReadout();
@@ -136,6 +144,7 @@ export class Game {
   }
 
   togglePause() {
+    this.player.clearInput();
     if (this.state === "playing") {
       this.state = "paused";
       this.announce("Game paused.");
@@ -151,7 +160,21 @@ export class Game {
   handlePointer(event) {
     if (this.state !== "playing") return;
     const index = this.renderer.mirrorAt(event.clientX, event.clientY, this.level.mirrors);
-    if (index >= 0) this.rotateMirror(index);
+    if (index >= 0) {
+      this.player.stop();
+      this.rotateMirror(index);
+      return;
+    }
+
+    const cell = this.renderer.cellAt(event.clientX, event.clientY);
+    if (!cell) return;
+    if (!this.player.moveToCell(cell.x, cell.y, this.blockedCells())) {
+      this.player.stop();
+      this.announce("That cell is blocked. Choose an open floor tile.");
+      return;
+    }
+    this.collisionAnnounced = false;
+    this.announce(`Drone moving to tile ${cell.x + 1}, ${cell.y + 1}.`);
   }
 
   handleKey(event) {
@@ -164,16 +187,25 @@ export class Game {
       return;
     }
     if (this.state !== "playing") return;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const key = event.key.toLowerCase();
+    if (this.player.setKey(key, true)) {
       event.preventDefault();
-      this.selectMirror(event.key === "ArrowRight" ? 1 : -1);
       return;
     }
-    if (event.key.toLowerCase() === "r" || event.code === "Space") {
+    if (key === "q" || key === "e") {
+      event.preventDefault();
+      this.selectMirror(key === "e" ? 1 : -1);
+      return;
+    }
+    if (key === "r" || event.code === "Space") {
       event.preventDefault();
       const index = this.selectedMirror >= 0 ? this.selectedMirror : 0;
       this.rotateMirror(index);
     }
+  }
+
+  handleKeyUp(event) {
+    this.player.setKey(event.key.toLowerCase(), false);
   }
 
   handleTutorialKey(event) {
@@ -210,6 +242,14 @@ export class Game {
       this.selectedMirror = (this.selectedMirror + direction + mirrorCount) % mirrorCount;
     }
     this.announce(`Mirror ${this.selectedMirror + 1} of ${mirrorCount} selected. Press R or Space to rotate.`);
+  }
+
+  blockedCells() {
+    return [
+      ...this.level.mirrors,
+      this.level.emitter,
+      this.level.receiver
+    ];
   }
 
   rotateMirror(index) {
@@ -278,6 +318,15 @@ export class Game {
   }
 
   loop(time) {
+    const delta = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
+    this.lastFrameTime = time;
+    if (this.state === "playing") {
+      const collision = this.player.update(delta, this.blockedCells());
+      if (collision && !this.collisionAnnounced) {
+        this.announce("The drone reached a solid obstacle.");
+      }
+      this.collisionAnnounced = collision;
+    }
     this.renderer.render(this, time);
     this.animationFrame = requestAnimationFrame(this.loop);
   }

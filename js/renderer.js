@@ -95,6 +95,7 @@ export class Renderer {
     this.drawEmitter(game.level.emitter);
     this.drawReceiver(game.level.receiver, game.state === "complete", time);
     game.level.mirrors.forEach((mirror, index) => this.drawMirror(mirror, index === game.selectedMirror, time));
+    this.drawPlayer(game.player, time);
 
     if (game.state === "paused") this.drawOverlay("SYSTEM PAUSED", "Resume when you're ready");
     if (game.state === "complete") {
@@ -544,6 +545,70 @@ export class Renderer {
     context.restore();
   }
 
+  drawPlayer(player, time) {
+    if (!player) return;
+    const { left, top, cell } = this.layout;
+    const radius = player.radius * cell;
+    const x = left + player.x * cell;
+    const bob = this.reduceMotion
+      ? 0
+      : player.isMoving
+        ? Math.sin(player.walkPhase * 1.8) * radius * 0.1
+        : Math.sin(time * 0.002) * radius * 0.035;
+    const y = top + player.y * cell + bob;
+    const context = this.context;
+
+    context.save();
+    context.fillStyle = "rgba(1, 5, 11, 0.52)";
+    context.beginPath();
+    context.ellipse(x, y + radius * 0.95, radius * 0.95, radius * 0.42, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "rgba(98, 229, 245, 0.3)";
+    context.lineWidth = 1;
+    context.setLineDash([2, 3]);
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+
+    const body = context.createRadialGradient(
+      x - radius * 0.3,
+      y - radius * 0.35,
+      radius * 0.05,
+      x,
+      y,
+      radius * 0.8
+    );
+    body.addColorStop(0, "#e1fdff");
+    body.addColorStop(0.3, "#8debf4");
+    body.addColorStop(0.72, "#2c7990");
+    body.addColorStop(1, "#142d43");
+    context.shadowColor = COLORS.cyan;
+    context.shadowBlur = 7 + (player.isMoving ? 5 : 0);
+    context.fillStyle = body;
+    context.strokeStyle = "rgba(203, 250, 255, 0.85)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    const visorX = x + player.facing * radius * 0.27;
+    context.fillStyle = "#102334";
+    context.beginPath();
+    context.ellipse(visorX, y, radius * 0.25, radius * 0.38, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#d6fdff";
+    context.shadowColor = "#d6fdff";
+    context.shadowBlur = 5;
+    context.beginPath();
+    context.arc(visorX + player.facing * radius * 0.08, y, Math.max(1.2, radius * 0.1), 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
   drawOverlay(title, subtitle) {
     const { left, top, boardWidth, boardHeight } = this.layout;
     const context = this.context;
@@ -586,6 +651,17 @@ export class Renderer {
       const centerY = top + (mirror.y + 0.5) * cell;
       return Math.hypot(boardX - centerX, boardY - centerY) < cell * 0.42;
     });
+  }
+
+  cellAt(clientX, clientY) {
+    if (!this.layout) return null;
+    const bounds = this.canvas.getBoundingClientRect();
+    const boardX = clientX - bounds.left - this.layout.left;
+    const boardY = clientY - bounds.top - this.layout.top;
+    const x = Math.floor(boardX / this.layout.cell);
+    const y = Math.floor(boardY / this.layout.cell);
+    if (x < 0 || x >= GRID.columns || y < 0 || y >= GRID.rows) return null;
+    return { x, y };
   }
 
   destroy() {

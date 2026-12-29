@@ -36,7 +36,7 @@
                 How to play <span aria-hidden="true">↗</span>
               </button>
             </div>
-            <p id="start-hint" class="start-hint"><span class="keycap">← →</span> SELECT <span class="keycap">R / SPACE</span> ROTATE</p>
+            <p id="start-hint" class="start-hint"><span class="keycap">WASD / ARROWS</span> MOVE <span class="keycap">CLICK / TAP</span> INTERACT</p>
           </div>
 
           <div class="hero-visual" aria-hidden="true">
@@ -222,15 +222,15 @@
           <div class="tutorial-controls" aria-label="Control reference">
             <section class="tutorial-control-card">
               <span class="tutorial-control-icon" aria-hidden="true">⌨</span>
-              <div><h4>Keyboard</h4><p><kbd>←</kbd> <kbd>→</kbd> select <span>·</span> <kbd>R</kbd> / <kbd>Space</kbd> rotate <span>·</span> <kbd>Esc</kbd> pause</p></div>
+              <div><h4>Keyboard</h4><p>WASD / arrows move<br><kbd>Q</kbd> / <kbd>E</kbd> select · <kbd>R</kbd> / <kbd>Space</kbd> rotate · <kbd>Esc</kbd> pause</p></div>
             </section>
             <section class="tutorial-control-card">
               <span class="tutorial-control-icon mouse-icon" aria-hidden="true">●</span>
-              <div><h4>Mouse</h4><p>Click any mirror to select and rotate it.</p></div>
+              <div><h4>Mouse</h4><p>Click open floor to move; click a mirror to rotate it.</p></div>
             </section>
             <section class="tutorial-control-card">
               <span class="tutorial-control-icon touch-icon" aria-hidden="true">✦</span>
-              <div><h4>Touch</h4><p>Tap any mirror to rotate it.</p></div>
+              <div><h4>Touch</h4><p>Tap open floor to move; tap a mirror to rotate it.</p></div>
             </section>
           </div>
 
@@ -262,11 +262,11 @@
             <p class="eyebrow">OPTICAL CIRCUIT // PUZZLE SYSTEM</p>
             <h1>Route the beam.<br><span>Unlock the signal.</span></h1>
           </div>
-          <p class="instructions">Rotate the mirrors until the laser reaches the receiver.<br class="desktop-break"> Every reflection brings the system closer to a lock.</p>
+          <p class="instructions">Move with WASD / arrows or click an open tile.<br class="desktop-break"> Click or tap a mirror to rotate it.</p>
         </section>
 
         <section class="board-wrap" aria-label="Laser Lock game board">
-          <canvas id="game-canvas" aria-label="Puzzle board. Use left and right arrow keys to select mirrors and R or Space to rotate. Click or tap a mirror to rotate it." role="img" tabindex="0"></canvas>
+          <canvas id="game-canvas" aria-label="Puzzle board. Move the drone with WASD or arrow keys. Press Q or E to select a mirror and R or Space to rotate it. Click or tap open floor to move; click or tap a mirror to rotate." role="img" tabindex="0"></canvas>
           <div class="board-corner corner-tl" aria-hidden="true"></div>
           <div class="board-corner corner-tr" aria-hidden="true"></div>
           <div class="board-corner corner-bl" aria-hidden="true"></div>
@@ -275,7 +275,7 @@
         </section>
 
         <footer class="controls">
-          <div class="control-hint"><span class="keycap">← →</span> SELECT <span class="hint-separator">·</span> <span class="keycap">R / SPACE</span> ROTATE <span class="hint-separator">·</span> <span class="keycap">ESC</span> PAUSE</div>
+          <div class="control-hint"><span class="keycap">WASD / ARROWS</span> MOVE <span class="hint-separator">·</span> <span class="keycap">Q / E</span> SELECT <span class="hint-separator">·</span> <span class="keycap">R / SPACE</span> ROTATE <span class="hint-separator">·</span> <span class="keycap">ESC</span> PAUSE</div>
           <div class="button-group">
             <button id="restart-button" class="button button-quiet" type="button">Reset</button>
             <button id="pause-button" class="button button-quiet" type="button" hidden>Pause</button>
