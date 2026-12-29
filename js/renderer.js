@@ -125,6 +125,7 @@ export class Renderer {
       );
     }
     this.drawPlayer(game.player, time);
+    this.drawSignalCinematic(game, time);
 
     if (game.state === "paused") this.drawOverlay("SYSTEM PAUSED", "Resume when you're ready");
     if (game.state === "failed") {
@@ -446,31 +447,57 @@ export class Renderer {
   drawParticles(time) {
     const context = this.particleContext;
     context.clearRect(0, 0, this.particleWidth, this.particleHeight);
-    const particles = this.particles.map((particle) => {
+    const particles = [];
+    for (const particle of this.particles) {
       const drift = this.reduceMotion ? 0 : time * particle.drift / 1000;
       const sway = this.reduceMotion ? 0 : Math.sin(time * 0.00018 + particle.phase) * 0.006;
-      return {
+      particles.push({
         x: ((particle.x + sway + 1) % 1) * this.particleWidth,
         y: ((particle.y + drift) % 1) * this.particleHeight,
         radius: particle.radius,
         alpha: this.reduceMotion ? 0.24 : 0.18 + (Math.sin(time * 0.001 + particle.phase) + 1) * 0.11
-      };
+      });
+    }
+
+    const connectionDistance = 92;
+    const connectionDistanceSquared = connectionDistance * connectionDistance;
+    const buckets = new Map();
+    particles.forEach((particle, index) => {
+      const column = Math.floor(particle.x / connectionDistance);
+      const row = Math.floor(particle.y / connectionDistance);
+      const key = `${column},${row}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(index);
     });
 
     context.save();
     for (let index = 0; index < particles.length; index += 1) {
       const particle = particles[index];
-      for (let nextIndex = index + 1; nextIndex < particles.length; nextIndex += 1) {
-        const next = particles[nextIndex];
-        const distance = Math.hypot(particle.x - next.x, particle.y - next.y);
-        if (distance > 92) continue;
-        context.strokeStyle = `rgba(98, 181, 218, ${(1 - distance / 92) * 0.1})`;
-        context.lineWidth = 0.6;
-        context.beginPath();
-        context.moveTo(particle.x, particle.y);
-        context.lineTo(next.x, next.y);
-        context.stroke();
+      const column = Math.floor(particle.x / connectionDistance);
+      const row = Math.floor(particle.y / connectionDistance);
+      for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
+        for (let columnOffset = -1; columnOffset <= 1; columnOffset += 1) {
+          const nearby = buckets.get(`${column + columnOffset},${row + rowOffset}`);
+          if (!nearby) continue;
+          for (const nextIndex of nearby) {
+            if (nextIndex <= index) continue;
+            const next = particles[nextIndex];
+            const xDistance = particle.x - next.x;
+            const yDistance = particle.y - next.y;
+            const distanceSquared = xDistance * xDistance + yDistance * yDistance;
+            if (distanceSquared > connectionDistanceSquared) continue;
+            const distance = Math.sqrt(distanceSquared);
+            context.strokeStyle = `rgba(98, 181, 218, ${(1 - distance / connectionDistance) * 0.1})`;
+            context.lineWidth = 0.6;
+            context.beginPath();
+            context.moveTo(particle.x, particle.y);
+            context.lineTo(next.x, next.y);
+            context.stroke();
+          }
+        }
       }
+    }
+    for (const particle of particles) {
       context.fillStyle = `rgba(164, 221, 247, ${particle.alpha})`;
       context.beginPath();
       context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
@@ -537,7 +564,7 @@ export class Renderer {
     context.fillText("READY TO CONNECT", centerX, centerY + cell * 2.15);
     context.fillStyle = COLORS.muted;
     context.font = `400 ${Math.max(10, cell * 0.17)}px "DM Mono", monospace`;
-    context.fillText("FOUR CIRCUITS // ONE SIGNAL", centerX, centerY + cell * 2.55);
+    context.fillText("FIVE CIRCUITS // ONE SIGNAL", centerX, centerY + cell * 2.55);
     context.restore();
   }
 
@@ -592,6 +619,29 @@ export class Renderer {
       context.beginPath();
       context.ellipse(centerX, centerY + height * 0.38, width * 0.72, height * 0.28, 0, 0, Math.PI * 2);
       context.fill();
+
+      if (!this.reduceMotion && obstacle.speed > 0) {
+        const trailLength = cell * (0.12 + obstacle.speed * 0.25);
+        const trailOffset = (obstacle.axis === "x" ? width : height) * 0.46;
+        const horizontal = obstacle.axis === "x";
+        const farX = horizontal ? centerX - obstacle.direction * (trailOffset + trailLength) : centerX;
+        const farY = horizontal ? centerY : centerY - obstacle.direction * (trailOffset + trailLength);
+        const nearX = horizontal ? centerX - obstacle.direction * trailOffset : centerX;
+        const nearY = horizontal ? centerY : centerY - obstacle.direction * trailOffset;
+        const trail = context.createLinearGradient(farX, farY, nearX, nearY);
+        trail.addColorStop(0, "rgba(255, 182, 94, 0)");
+        trail.addColorStop(1, `rgba(255, 182, 94, ${0.22 + pulse * 0.2})`);
+        context.strokeStyle = trail;
+        context.lineWidth = Math.max(2, Math.min(width, height) * 0.28);
+        context.lineCap = "round";
+        context.shadowColor = "#ffb65e";
+        context.shadowBlur = 7 + pulse * 5;
+        context.beginPath();
+        context.moveTo(farX, farY);
+        context.lineTo(nearX, nearY);
+        context.stroke();
+        context.shadowBlur = 0;
+      }
 
       const shell = context.createLinearGradient(x, y, x + width, y + height);
       shell.addColorStop(0, "#7b5940");
@@ -707,13 +757,35 @@ export class Renderer {
       const end = points[segmentIndex + 1];
       const particleX = left + (start.x + (end.x - start.x) * segmentProgress) * cell;
       const particleY = top + (start.y + (end.y - start.y) * segmentProgress) * cell;
+      const shimmer = this.reduceMotion ? 0.5 : (Math.sin(time * 0.012 + particleIndex * 1.7) + 1) * 0.5;
       context.globalAlpha = this.reduceMotion ? 0.82 : 0.65 + (Math.sin(time * 0.009 + particleIndex) + 1) * 0.17;
-      context.fillStyle = "#f4ffff";
+      context.fillStyle = shimmer > 0.78 ? "#ffffff" : color;
       context.shadowColor = color;
-      context.shadowBlur = 10;
+      context.shadowBlur = 8 + shimmer * 10;
       context.beginPath();
-      context.arc(particleX, particleY, cell * (particleIndex % 3 === 0 ? 0.075 : 0.045), 0, Math.PI * 2);
+      context.arc(
+        particleX,
+        particleY,
+        cell * (particleIndex % 3 === 0 ? 0.055 + shimmer * 0.025 : 0.035 + shimmer * 0.015),
+        0,
+        Math.PI * 2
+      );
       context.fill();
+    }
+
+    if (beam.hitType === "receiver" || beam.hitType === "obstacle" || beam.hitType === "emitter") {
+      const endpoint = points[points.length - 1];
+      const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.01 + beamIndex) + 1) * 0.5;
+      const endpointX = left + endpoint.x * cell;
+      const endpointY = top + endpoint.y * cell;
+      context.globalAlpha = 0.28 + pulse * 0.28;
+      context.strokeStyle = color;
+      context.lineWidth = Math.max(1, cell * 0.025);
+      context.shadowColor = color;
+      context.shadowBlur = 10 + pulse * 12;
+      context.beginPath();
+      context.arc(endpointX, endpointY, cell * (0.12 + pulse * 0.1), 0, Math.PI * 2);
+      context.stroke();
     }
     context.restore();
   }
@@ -788,6 +860,34 @@ export class Renderer {
       context.arc(x, y, cell * (0.25 + detectionProgress * 0.2), 0, Math.PI * 2);
       context.stroke();
     }
+    if (active) {
+      for (let ring = 0; ring < 2; ring += 1) {
+        const phase = this.reduceMotion ? 0.5 : (time * 0.0008 + ring * 0.5) % 1;
+        context.globalAlpha = (1 - phase) * (detecting ? 0.42 : 0.24);
+        context.strokeStyle = channelColor;
+        context.lineWidth = Math.max(1, cell * 0.018);
+        context.beginPath();
+        context.arc(x, y, cell * (0.27 + phase * 0.24), 0, Math.PI * 2);
+        context.stroke();
+      }
+      const orbitPhase = this.reduceMotion ? 0.5 : time * 0.0015;
+      for (let spark = 0; spark < 3; spark += 1) {
+        const angle = orbitPhase + spark * (Math.PI * 2 / 3);
+        context.globalAlpha = 0.72;
+        context.fillStyle = "#f3ffff";
+        context.shadowColor = channelColor;
+        context.shadowBlur = 8;
+        context.beginPath();
+        context.arc(
+          x + Math.cos(angle) * cell * 0.3,
+          y + Math.sin(angle) * cell * 0.3,
+          Math.max(1.2, cell * 0.025),
+          0,
+          Math.PI * 2
+        );
+        context.fill();
+      }
+    }
     context.restore();
     const label = receiver.id && receiver.emitterIndex !== undefined
       ? `${receiver.id} / E${receiver.emitterIndex + 1}`
@@ -858,6 +958,20 @@ export class Renderer {
       context.arc(x + width / 2, indicatorY, Math.max(1.5, cell * 0.035), 0, Math.PI * 2);
       context.fill();
     }
+    if (game.state === "opening") {
+      for (let spark = 0; spark < 7; spark += 1) {
+        const phase = this.reduceMotion ? 0.5 : (time * 0.0012 + spark * 0.19) % 1;
+        const sparkY = y + height * (1 - ((phase + progress * 0.5) % 1));
+        const sparkX = x + width * (0.18 + (spark % 3) * 0.32);
+        context.globalAlpha = 0.28 + openingGlow * 0.62;
+        context.fillStyle = "#eaffff";
+        context.shadowColor = COLORS.cyan;
+        context.shadowBlur = 8 + openingGlow * 10;
+        context.beginPath();
+        context.arc(sparkX, sparkY, Math.max(1.3, cell * 0.025), 0, Math.PI * 2);
+        context.fill();
+      }
+    }
     context.restore();
     this.drawLabel("GATE", x + width / 2, y - cell * 0.16, "center");
   }
@@ -912,6 +1026,50 @@ export class Renderer {
     context.moveTo(-half * 0.65, 0);
     context.lineTo(half * 0.65, 0);
     context.stroke();
+    const glintPhase = this.reduceMotion
+      ? 0.5
+      : (time * 0.0018 + mirror.x * 0.37 + mirror.y * 0.61) % 1;
+    context.globalAlpha = opacity * (0.42 + feedbackProgress * 0.45);
+    context.fillStyle = "#f5ffff";
+    context.shadowColor = accent;
+    context.shadowBlur = 8 + feedbackProgress * 8;
+    context.beginPath();
+    context.arc((glintPhase - 0.5) * half * 1.3, 0, Math.max(1.2, cell * 0.032), 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  drawSignalCinematic(game, time) {
+    if (game.state !== "detecting" && game.state !== "opening" && game.state !== "complete") return;
+    const { left, top, cell, boardWidth, boardHeight } = this.layout;
+    const progress = game.state === "detecting"
+      ? game.detectionProgress
+      : game.state === "opening"
+        ? game.gateProgress
+        : this.reduceMotion
+          ? 0.45
+          : Math.max(0, 0.45 - (time - game.completedAt) / 1800);
+    if (progress <= 0) return;
+
+    const phase = this.reduceMotion ? 0.5 : (time * 0.00042) % 1;
+    const sweepX = left + phase * boardWidth;
+    const context = this.context;
+    context.save();
+    context.globalCompositeOperation = "screen";
+    context.fillStyle = `rgba(${game.level.accent}, ${progress * 0.035})`;
+    context.fillRect(left, top, boardWidth, boardHeight);
+    const sweep = context.createLinearGradient(sweepX - cell * 0.3, top, sweepX + cell * 0.3, top);
+    sweep.addColorStop(0, `rgba(${game.level.accent}, 0)`);
+    sweep.addColorStop(0.5, `rgba(${game.level.accent}, ${progress * 0.17})`);
+    sweep.addColorStop(1, `rgba(${game.level.accent}, 0)`);
+    context.fillStyle = sweep;
+    context.fillRect(sweepX - cell * 0.3, top, cell * 0.6, boardHeight);
+    context.globalAlpha = progress * 0.45;
+    context.strokeStyle = `rgba(${game.level.accent}, 0.8)`;
+    context.lineWidth = Math.max(1, cell * 0.018);
+    context.setLineDash([cell * 0.22, cell * 0.4]);
+    context.lineDashOffset = -time * 0.035;
+    context.strokeRect(left + 2, top + 2, boardWidth - 4, boardHeight - 4);
     context.restore();
   }
 
