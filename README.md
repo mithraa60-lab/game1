@@ -22,6 +22,7 @@ The game has three sectors, each with a pulsing receiver, an animated security g
 The drone uses smooth, time-based movement with solid room-edge and device collisions; pointer destinations route around blocked cells.
 Laser paths use ray/segment intersections and vector reflection at mirrors, terminate at receivers, emitters, obstacles, or room walls, and render their actual impact points.
 First Contact is a one-mirror warm-up; later sectors introduce two- and three-reflection routes. Use the **Hint** button or press **H** to cycle through progressive clues for the current sector.
+Scores start at 1,000 per sector with three stars at or under par; each extra mirror rotation costs 150 points, with at least one star retained for a completed sector.
 
 ## Project structure
 

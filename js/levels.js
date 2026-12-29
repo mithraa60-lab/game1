@@ -3,6 +3,7 @@ export const GRID = Object.freeze({ columns: 9, rows: 7 });
 export const LEVELS = Object.freeze([
   {
     name: "First Contact",
+    parMoves: 1,
     challenge: "WARM-UP // ONE REFLECTION",
     objective: "Turn the lower mirror to guide cyan E1 upward into the receiver.",
     hints: [
@@ -23,6 +24,7 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Cold Current",
+    parMoves: 2,
     challenge: "ADVANCED // TWO REFLECTIONS",
     objective: "Route cyan E1 down the upper lane, then right into the lower receiver.",
     hints: [
@@ -43,6 +45,7 @@ export const LEVELS = Object.freeze([
   },
   {
     name: "Final Alignment",
+    parMoves: 3,
     challenge: "EXPERT // THREE REFLECTIONS",
     objective: "Link three mirrors across the lower lane to reach the upper receiver.",
     hints: [

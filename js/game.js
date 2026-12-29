@@ -8,11 +8,20 @@ export class Game {
     this.state = "title";
     this.levelIndex = 0;
     this.moves = 0;
+    this.levelScore = 0;
+    this.totalScore = 0;
+    this.stars = 0;
+    this.completedAt = null;
     this.selectedMirror = -1;
     this.drag = null;
     this.hintIndex = -1;
+    this.detectionProgress = 0;
+    this.detectionStartedAt = null;
     this.gateProgress = 0;
     this.gateStartedAt = null;
+    this.transitionName = "";
+    this.transitionProgress = 0;
+    this.transitionStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
     this.tutorialStep = 0;
     this.animationFrame = 0;
@@ -122,27 +131,38 @@ export class Game {
       return;
     }
     this.levelIndex = 0;
+    this.totalScore = 0;
+    this.transitionName = "";
     this.loadLevel("playing");
     this.announce("Puzzle reset. Route the beam to the receiver.");
   }
 
   nextLevel() {
     if (this.state !== "complete" || this.isFinalLevel) return;
-    this.levelIndex += 1;
-    this.loadLevel("playing");
-    this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}.`);
+    this.transitionName = LEVELS[this.levelIndex + 1].name;
+    this.transitionProgress = 0;
+    this.transitionStartedAt = performance.now();
+    this.state = "transition-out";
+    this.updateControls();
   }
 
   loadLevel(state) {
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.moves = 0;
+    this.levelScore = 0;
+    this.stars = 0;
+    this.completedAt = null;
     this.selectedMirror = -1;
     this.drag = null;
     this.hintIndex = -1;
     this.elements.hintMessage.textContent = "";
     this.elements.hintMessage.hidden = true;
+    this.detectionProgress = 0;
+    this.detectionStartedAt = null;
     this.gateProgress = 0;
     this.gateStartedAt = null;
+    this.transitionProgress = 0;
+    this.transitionStartedAt = null;
     this.player = new Player({ x: 1, y: 5 });
     this.collisionAnnounced = false;
     this.state = state;
@@ -424,19 +444,34 @@ export class Game {
     this.beams = traceBeams(this.level);
     this.beam = this.beams[0];
     if (this.state === "playing" && this.beam.hit) {
-      this.state = "opening";
+      this.state = "detecting";
+      this.detectionProgress = 0;
+      this.detectionStartedAt = performance.now();
       this.gateProgress = 0;
-      this.gateStartedAt = performance.now();
-      this.player.clearInput();
+      this.player.stop();
       this.drag = null;
-      this.announce("Receiver energized. Security gate opening.");
+      this.elements.hintMessage.hidden = true;
+      this.announce("Receiver detected the cyan E1 beam. Signal lock confirming.");
       this.updateControls();
       return true;
     }
     return false;
   }
 
-  updateSecurityGate(time) {
+  updateCompletionSequence(time) {
+    if (this.state === "detecting" && this.detectionStartedAt !== null) {
+      const duration = this.renderer.reduceMotion ? 0 : 560;
+      const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - this.detectionStartedAt) / duration));
+      this.detectionProgress = 1 - (1 - progress) ** 3;
+      if (progress === 1) {
+        this.detectionStartedAt = null;
+        this.state = "opening";
+        this.gateStartedAt = time;
+        this.announce("Signal locked. Security gate opening.");
+        this.updateControls();
+      }
+    }
+
     if (this.state !== "opening" || this.gateStartedAt === null) return;
     const duration = this.renderer.reduceMotion ? 0 : 1350;
     const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - this.gateStartedAt) / duration));
@@ -444,11 +479,39 @@ export class Game {
     if (progress === 1) {
       this.gateStartedAt = null;
       this.state = "complete";
-      this.announce(this.isFinalLevel
-        ? "Signal unlocked. All sectors are online."
-        : `Sector ${this.levelIndex + 1} complete. Continue to the next sector.`);
+      this.completedAt = time;
+      const excessMoves = Math.max(0, this.moves - this.level.parMoves);
+      this.levelScore = Math.max(100, 1000 - excessMoves * 150);
+      this.stars = this.levelScore >= 950 ? 3 : this.levelScore >= 650 ? 2 : 1;
+      this.totalScore += this.levelScore;
+      this.announce(
+        `${this.level.name} complete. ${this.stars} ${this.stars === 1 ? "star" : "stars"}, ${this.levelScore} points. Total score ${this.totalScore}.`
+      );
       this.updateControls();
     }
+  }
+
+  updateLevelTransition(time) {
+    if (this.state !== "transition-out" && this.state !== "transition-in") return;
+    const transitionState = this.state;
+    const duration = this.renderer.reduceMotion ? 0 : 380;
+    const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - this.transitionStartedAt) / duration));
+    this.transitionProgress = progress * progress * (3 - 2 * progress);
+    if (progress < 1) return;
+
+    if (transitionState === "transition-out") {
+      this.levelIndex += 1;
+      this.loadLevel("transition-in");
+      this.transitionStartedAt = time;
+      this.announce(`Entering sector ${this.levelIndex + 1}: ${this.level.name}.`);
+      return;
+    }
+
+    this.state = "playing";
+    this.transitionStartedAt = null;
+    this.transitionName = "";
+    this.updateControls();
+    this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}.`);
   }
 
   updateMirrorAnimations(time) {
@@ -498,11 +561,17 @@ export class Game {
     } else if (this.state === "opening") {
       phase = "RECEIVER ONLINE // GATE OPENING";
       message = "Signal confirmed. The security gate is lifting.";
+    } else if (this.state === "detecting") {
+      phase = "RECEIVER SCANNING // SIGNAL DETECTED";
+      message = "Receiver acquired E1. Confirming the circuit.";
     } else if (this.state === "complete") {
       phase = "GATE CLEAR // OBJECTIVE COMPLETE";
       message = this.isFinalLevel
         ? "All sectors are online. Signal unlocked."
-        : "Alignment complete. Continue to the next sector.";
+        : `${this.stars} star rating · ${this.levelScore} points. Continue to the next sector.`;
+    } else if (this.state === "transition-out" || this.state === "transition-in") {
+      phase = "SECTOR TRANSITION";
+      message = `Preparing ${this.transitionName || this.level.name}.`;
     }
     this.elements.objectiveStrip.dataset.phase = this.state;
     this.elements.objectivePhase.textContent = phase;
@@ -543,7 +612,8 @@ export class Game {
     const delta = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
     this.lastFrameTime = time;
     this.updateMirrorAnimations(time);
-    this.updateSecurityGate(time);
+    this.updateCompletionSequence(time);
+    this.updateLevelTransition(time);
     if (this.state === "playing") {
       const collision = this.player.update(delta, this.blockedCells());
       if (collision && !this.collisionAnnounced) {

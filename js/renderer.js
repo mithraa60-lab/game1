@@ -96,9 +96,16 @@ export class Renderer {
     this.drawGrid();
     const signalActive = game.beam.hit;
     const gateOpen = game.state === "opening" || game.state === "complete";
-    game.beams.forEach((beam, index) => this.drawBeam(beam, gateOpen, time, index));
+    const beamCharged = game.state === "detecting" || gateOpen;
+    game.beams.forEach((beam, index) => this.drawBeam(beam, beamCharged, time, index));
     game.level.emitters.forEach((emitter, index) => this.drawEmitter(emitter, time, index));
-    this.drawReceiver(game.level.receiver, signalActive, time);
+    this.drawReceiver(
+      game.level.receiver,
+      signalActive,
+      time,
+      game.detectionProgress,
+      game.state === "detecting"
+    );
     game.level.mirrors.forEach((mirror, index) => {
       const dragging = game.drag && game.drag.index === index && game.drag.moved;
       this.drawMirror(mirror, index === game.selectedMirror, time, dragging ? 0.3 : 1);
@@ -119,8 +126,13 @@ export class Renderer {
     if (game.state === "complete") {
       this.drawOverlay(
         game.isFinalLevel ? "SIGNAL UNLOCKED" : "ALIGNMENT COMPLETE",
-        game.isFinalLevel ? "All sectors are online" : "Receiver connection established"
+        game.isFinalLevel ? "All sectors are online" : "Receiver connection established",
+        game,
+        time
       );
+    }
+    if (game.state === "transition-out" || game.state === "transition-in") {
+      this.drawTransitionOverlay(game);
     }
   }
 
@@ -571,7 +583,7 @@ export class Renderer {
     this.drawLabel(`E${emitterIndex + 1}`, x, y + cell * 0.48, "center");
   }
 
-  drawReceiver(receiver, active, time) {
+  drawReceiver(receiver, active, time, detectionProgress = 0, detecting = false) {
     const { left, top, cell } = this.layout;
     const x = left + (receiver.x + 0.5) * cell;
     const y = top + (receiver.y + 0.5) * cell;
@@ -597,6 +609,14 @@ export class Renderer {
     context.arc(x, y, cell * (0.075 + pulse * 0.025), 0, Math.PI * 2);
     context.fillStyle = active ? `rgba(216, 253, 255, ${brightness})` : `rgba(98, 229, 245, ${brightness})`;
     context.fill();
+    if (detecting) {
+      context.globalAlpha = 1 - detectionProgress * 0.72;
+      context.strokeStyle = "#d9fdff";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.arc(x, y, cell * (0.25 + detectionProgress * 0.2), 0, Math.PI * 2);
+      context.stroke();
+    }
     context.restore();
     this.drawLabel("RECEIVER", x, y + cell * 0.48, "center");
   }
@@ -785,24 +805,93 @@ export class Renderer {
     context.restore();
   }
 
-  drawOverlay(title, subtitle) {
+  drawOverlay(title, subtitle, game = null, time = 0) {
     const { left, top, boardWidth, boardHeight } = this.layout;
     const context = this.context;
     const centerX = left + boardWidth / 2;
     const centerY = top + boardHeight / 2;
+    const elapsed = game ? Math.max(0, time - game.completedAt) : 0;
+    const overlayAlpha = game
+      ? this.reduceMotion ? 0.76 : Math.min(0.76, elapsed / 280 * 0.76)
+      : 0.72;
     context.save();
-    context.fillStyle = "rgba(5, 10, 19, 0.72)";
+    context.fillStyle = `rgba(5, 10, 19, ${overlayAlpha})`;
     context.fillRect(left, top, boardWidth, boardHeight);
     context.textAlign = "center";
     context.fillStyle = COLORS.cyan;
     context.font = '500 10px "DM Mono", monospace';
-    context.fillText("CIRCUIT STATUS // VERIFIED", centerX, centerY - 13);
+    context.fillText("CIRCUIT STATUS // VERIFIED", centerX, centerY - (game ? 49 : 13));
     context.fillStyle = COLORS.text;
-    context.font = `600 ${Math.max(17, this.layout.cell * 0.34)}px "Space Grotesk", sans-serif`;
-    context.fillText(title, centerX, centerY + 17);
+    context.font = `600 ${Math.max(17, this.layout.cell * (game ? 0.3 : 0.34))}px "Space Grotesk", sans-serif`;
+    context.fillText(title, centerX, centerY + (game ? -19 : 17));
     context.fillStyle = "#9aa9be";
     context.font = '400 11px "Space Grotesk", sans-serif';
-    context.fillText(subtitle, centerX, centerY + 42);
+    context.fillText(subtitle, centerX, centerY + (game ? 7 : 42));
+    if (game) {
+      this.drawVictorySummary(game, centerX, centerY + 42, elapsed);
+    }
+    context.restore();
+  }
+
+  drawVictorySummary(game, centerX, centerY, elapsed) {
+    const context = this.context;
+    for (let index = 0; index < 3; index += 1) {
+      const progress = this.reduceMotion
+        ? 1
+        : Math.min(1, Math.max(0, (elapsed - index * 110) / 300));
+      const scale = 0.55 + (1 - Math.cos(progress * Math.PI)) * 0.225;
+      context.save();
+      context.translate(centerX + (index - 1) * 34, centerY);
+      context.scale(scale, scale);
+      context.globalAlpha = progress === 0 ? 0.35 : 0.5 + progress * 0.5;
+      context.beginPath();
+      for (let point = 0; point < 10; point += 1) {
+        const angle = -Math.PI / 2 + point * Math.PI / 5;
+        const radius = point % 2 === 0 ? 12 : 5.3;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (point === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+      context.closePath();
+      const earned = index < game.stars;
+      context.fillStyle = earned ? "#ffe39b" : "rgba(166, 183, 207, 0.12)";
+      context.strokeStyle = earned ? "#fff2c9" : "rgba(166, 183, 207, 0.55)";
+      context.lineWidth = 1.3;
+      context.shadowColor = earned ? "#ffc85f" : "transparent";
+      context.shadowBlur = earned ? 10 : 0;
+      if (earned) context.fill();
+      context.stroke();
+      context.restore();
+    }
+
+    const countProgress = this.reduceMotion ? 1 : Math.min(1, elapsed / 460);
+    const score = Math.round(game.levelScore * countProgress);
+    context.textAlign = "center";
+    context.fillStyle = "#e7f2ff";
+    context.font = '500 10px "DM Mono", monospace';
+    context.fillText(`${game.stars}/3 STARS  ·  SCORE ${score}`, centerX, centerY + 27);
+    context.fillStyle = "#91a0b7";
+    context.font = '400 9px "DM Mono", monospace';
+    context.fillText(`TOTAL ${game.totalScore}  ·  TURNS ${String(game.moves).padStart(2, "0")} / PAR ${String(game.level.parMoves).padStart(2, "0")}`, centerX, centerY + 43);
+  }
+
+  drawTransitionOverlay(game) {
+    const { left, top, boardWidth, boardHeight } = this.layout;
+    const context = this.context;
+    const leaving = game.state === "transition-out";
+    const opacity = (leaving ? game.transitionProgress : 1 - game.transitionProgress) * 0.92;
+    context.save();
+    context.fillStyle = `rgba(4, 9, 17, ${opacity})`;
+    context.fillRect(left, top, boardWidth, boardHeight);
+    context.globalAlpha = Math.min(1, opacity * 1.4);
+    context.textAlign = "center";
+    context.fillStyle = COLORS.cyan;
+    context.font = '500 10px "DM Mono", monospace';
+    context.fillText(`SECTOR ${String(game.levelIndex + (leaving ? 2 : 1)).padStart(2, "0")}`, left + boardWidth / 2, top + boardHeight / 2 - 9);
+    context.fillStyle = COLORS.text;
+    context.font = `600 ${Math.max(17, this.layout.cell * 0.3)}px "Space Grotesk", sans-serif`;
+    context.fillText(game.transitionName, left + boardWidth / 2, top + boardHeight / 2 + 20);
     context.restore();
   }
 
