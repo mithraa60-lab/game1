@@ -49,7 +49,19 @@ const elements = {
   start: document.querySelector("#start-button"),
   restart: document.querySelector("#restart-button"),
   pause: document.querySelector("#pause-button"),
-  continue: document.querySelector("#continue-button")
+  continue: document.querySelector("#continue-button"),
+  resultScreen: document.querySelector("#result-screen"),
+  resultPanel: document.querySelector("#result-panel"),
+  resultKicker: document.querySelector("#result-kicker"),
+  resultTitle: document.querySelector("#result-title"),
+  resultMessage: document.querySelector("#result-message"),
+  resultStars: document.querySelector("#result-stars"),
+  resultLevelScore: document.querySelector("#result-level-score"),
+  resultTotalScore: document.querySelector("#result-total-score"),
+  resultStarScore: document.querySelector("#result-star-score"),
+  resultDetail: document.querySelector("#result-detail"),
+  resultPrimary: document.querySelector("#result-primary-button"),
+  resultReplay: document.querySelector("#result-replay-button")
 };
 
 for (const [name, element] of Object.entries(elements)) {

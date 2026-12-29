@@ -344,6 +344,42 @@
           </div>
         </footer>
       </main>
+      <section id="result-screen" class="result-screen" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-message" aria-hidden="true" hidden>
+        <div id="result-panel" class="result-panel" data-result="victory">
+          <div class="result-emblem" aria-hidden="true">
+            <span class="result-orbit"></span>
+            <svg viewBox="0 0 48 48" fill="none"><path d="M7 24h10l7-12v24l7-12h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="41" cy="24" r="3" fill="currentColor"/></svg>
+          </div>
+          <p id="result-kicker" class="result-kicker">SECTOR VICTORY // SIGNAL CONFIRMED</p>
+          <h2 id="result-title" class="result-title">Circuit cleared</h2>
+          <p id="result-message" class="result-message">The receiver is online. Prepare for the next sector.</p>
+          <div id="result-stars" class="result-stars" role="img" aria-label="0 of 3 stars">
+            <span class="result-star" aria-hidden="true">★</span>
+            <span class="result-star" aria-hidden="true">★</span>
+            <span class="result-star" aria-hidden="true">★</span>
+          </div>
+          <div class="result-score-grid">
+            <div class="result-stat">
+              <span>SECTOR SCORE</span>
+              <strong id="result-level-score">0</strong>
+            </div>
+            <div class="result-stat">
+              <span>TOTAL SCORE</span>
+              <strong id="result-total-score">0</strong>
+            </div>
+            <div class="result-stat">
+              <span>CAMPAIGN STARS</span>
+              <strong id="result-star-score">0 / 15</strong>
+            </div>
+          </div>
+          <p id="result-detail" class="result-detail">SECTOR 01 / 05 · 00 TURNS · PAR 01</p>
+          <div class="result-actions">
+            <button id="result-primary-button" class="result-button result-button-primary" type="button">Next sector</button>
+            <button id="result-replay-button" class="result-button result-button-secondary" type="button">Replay sector</button>
+          </div>
+          <p class="result-footnote">ESC pauses during play · results stay open until you choose an action</p>
+        </div>
+      </section>
       <div class="ambient ambient-one" aria-hidden="true"></div>
       <div class="ambient ambient-two" aria-hidden="true"></div>
     </div>

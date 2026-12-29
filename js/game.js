@@ -18,6 +18,7 @@ export class Game {
     this.levelScore = 0;
     this.totalScore = 0;
     this.stars = 0;
+    this.totalStars = 0;
     this.completedAt = null;
     this.selectedMirror = -1;
     this.drag = null;
@@ -61,6 +62,8 @@ export class Game {
     this.elements.restart.addEventListener("click", () => this.reset());
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
+    this.elements.resultPrimary.addEventListener("click", () => this.handleResultPrimary());
+    this.elements.resultReplay.addEventListener("click", () => this.handleResultReplay());
     this.elements.hintButton.addEventListener("click", () => this.showHint());
     this.elements.audioEffects.addEventListener("click", () => this.toggleAudioEffects());
     this.elements.audioMusic.addEventListener("click", () => this.toggleAudioMusic());
@@ -143,17 +146,50 @@ export class Game {
       this.start();
       return;
     }
-    this.audio.setPaused(false).catch(() => this.reportAudioError());
     if (this.state === "failed") {
-      this.loadLevel("playing");
-      this.announce(`Retrying ${this.level.name}. Route E1 before the timer expires.`);
+      this.retryCurrentLevel();
       return;
     }
+    this.restartCampaign();
+  }
+
+  restartCampaign() {
+    this.audio.setPaused(false).catch(() => this.reportAudioError());
     this.levelIndex = 0;
     this.totalScore = 0;
+    this.totalStars = 0;
     this.transitionName = "";
     this.loadLevel("playing");
-    this.announce("Puzzle reset. Route the beam to the receiver.");
+    this.announce("Campaign restarted. Route the beam to the receiver.");
+  }
+
+  retryCurrentLevel() {
+    if (this.state !== "failed" && this.state !== "complete") return;
+    this.audio.setPaused(false).catch(() => this.reportAudioError());
+    if (this.state === "complete") {
+      this.totalScore = Math.max(0, this.totalScore - this.levelScore);
+      this.totalStars = Math.max(0, this.totalStars - this.stars);
+    }
+    this.loadLevel("playing");
+    this.announce(`Retrying ${this.level.name}. Route the beam to its receiver.`);
+  }
+
+  handleResultPrimary() {
+    if (this.state === "failed") {
+      this.retryCurrentLevel();
+    } else if (this.state === "complete" && this.isFinalLevel) {
+      this.restartCampaign();
+    } else {
+      this.nextLevel();
+    }
+  }
+
+  handleResultReplay() {
+    if (this.state === "failed") {
+      this.restartCampaign();
+    } else {
+      this.retryCurrentLevel();
+    }
   }
 
   nextLevel() {
@@ -331,6 +367,10 @@ export class Game {
   }
 
   handleKey(event) {
+    if (this.state === "failed" || this.state === "complete") {
+      this.handleResultKey(event);
+      return;
+    }
     if (!this.elements.tutorialScreen.hidden) {
       this.handleTutorialKey(event);
       return;
@@ -370,6 +410,23 @@ export class Game {
       event.preventDefault();
       const index = this.selectedMirror >= 0 ? this.selectedMirror : 0;
       this.rotateMirror(index);
+    }
+  }
+
+  handleResultKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const focusable = [this.elements.resultPrimary, this.elements.resultReplay];
+    if (event.shiftKey && document.activeElement === focusable[0]) {
+      event.preventDefault();
+      focusable[1].focus();
+    } else if (!event.shiftKey && document.activeElement === focusable[1]) {
+      event.preventDefault();
+      focusable[0].focus();
     }
   }
 
@@ -606,6 +663,7 @@ export class Game {
       this.levelScore = Math.max(100, 1000 - excessMoves * 150);
       this.stars = this.levelScore >= 950 ? 3 : this.levelScore >= 650 ? 2 : 1;
       this.totalScore += this.levelScore;
+      this.totalStars += this.stars;
       this.updateReadout();
       this.playSound("victory");
       const timeLeft = this.countdownTotalMs > 0
@@ -820,10 +878,15 @@ export class Game {
   updateControls() {
     this.elements.app.dataset.state = this.state;
     const isTitle = this.state === "title";
-    this.elements.topbar.toggleAttribute("inert", isTitle);
-    this.elements.gameShell.toggleAttribute("inert", isTitle);
-    this.elements.topbar.setAttribute("aria-hidden", String(isTitle));
-    this.elements.gameShell.setAttribute("aria-hidden", String(isTitle));
+    const isResult = this.state === "failed" || this.state === "complete";
+    const resultWasOpen = !this.elements.resultScreen.hidden;
+    const backgroundInert = isTitle || isResult;
+    this.elements.topbar.toggleAttribute("inert", backgroundInert);
+    this.elements.gameShell.toggleAttribute("inert", backgroundInert);
+    this.elements.topbar.setAttribute("aria-hidden", String(backgroundInert));
+    this.elements.gameShell.setAttribute("aria-hidden", String(backgroundInert));
+    this.elements.resultScreen.hidden = !isResult;
+    this.elements.resultScreen.setAttribute("aria-hidden", String(!isResult));
     this.updateStartScreen(isTitle);
     this.elements.pause.hidden = this.state !== "playing" && this.state !== "paused";
     this.elements.pause.textContent = this.state === "paused" ? "Resume" : "Pause";
@@ -833,6 +896,59 @@ export class Game {
     this.elements.hintButton.disabled = this.state !== "playing" && this.state !== "paused";
     this.updateObjective();
     this.updateCountdownDisplay();
+    if (isResult) {
+      this.updateResultScreen();
+      if (!resultWasOpen) this.elements.resultPrimary.focus({ preventScroll: true });
+    } else if (resultWasOpen && !isTitle) {
+      this.elements.canvas.focus({ preventScroll: true });
+    }
+  }
+
+  updateResultScreen() {
+    const failed = this.state === "failed";
+    const campaignComplete = this.state === "complete" && this.isFinalLevel;
+    const resultType = failed ? "failure" : campaignComplete ? "campaign" : "victory";
+    const earnedStars = failed ? 0 : this.stars;
+    const totalLevels = LEVELS.length;
+
+    this.elements.resultPanel.dataset.result = resultType;
+    this.elements.resultKicker.textContent = failed
+      ? "MISSION FAILED // SIGNAL LOST"
+      : campaignComplete
+        ? "CAMPAIGN COMPLETE // ALL SIGNALS ONLINE"
+        : "SECTOR VICTORY // SIGNAL CONFIRMED";
+    this.elements.resultTitle.textContent = failed
+      ? "Time expired"
+      : campaignComplete
+        ? "Signal unlocked"
+        : "Circuit cleared";
+    this.elements.resultMessage.textContent = failed
+      ? "The receiver was not synchronized before the countdown ended. Re-route the beam and try again."
+      : campaignComplete
+        ? `All ${totalLevels} sectors are clear. The optical network is fully synchronized.`
+        : `${this.level.name} is online. Continue to the next sector or replay this route.`;
+    this.elements.resultLevelScore.textContent = this.levelScore.toLocaleString("en-US");
+    this.elements.resultTotalScore.textContent = this.totalScore.toLocaleString("en-US");
+    this.elements.resultStarScore.textContent = `${this.totalStars} / ${totalLevels * 3}`;
+    this.elements.resultStars.setAttribute("aria-label", `Current sector: ${earnedStars} of 3 stars`);
+    this.elements.resultStars.querySelectorAll(".result-star").forEach((star, index) => {
+      star.classList.toggle("is-earned", index < earnedStars);
+    });
+
+    const sector = `SECTOR ${String(this.levelIndex + 1).padStart(2, "0")} / ${String(totalLevels).padStart(2, "0")}`;
+    this.elements.resultDetail.textContent = failed
+      ? `${sector} · TIMER EXPIRED · ${String(this.moves).padStart(2, "0")} TURNS`
+      : `${sector} · ${String(this.moves).padStart(2, "0")} / ${String(this.level.parMoves).padStart(2, "0")} TURNS · ${earnedStars} / 3 STARS`;
+    this.elements.resultPrimary.textContent = failed
+      ? "Retry sector"
+      : campaignComplete
+        ? "Play again"
+        : "Next sector";
+    this.elements.resultReplay.textContent = failed
+      ? "Restart campaign"
+      : campaignComplete
+        ? "Replay final sector"
+        : "Replay sector";
   }
 
   updateObjective() {

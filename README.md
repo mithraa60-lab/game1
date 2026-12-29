@@ -24,6 +24,7 @@ The drone uses smooth, time-based movement with solid room-edge and device colli
 Laser paths use ray/segment intersections and vector reflection at mirrors, terminate at receivers, emitters, obstacles, or room walls, and render their actual impact points. Cold Current adds two continuously moving pylons that collide with the drone and dynamically interrupt laser beams; route E1 to the receiver within 75 seconds. The countdown pauses with the game, flashes as time runs low, and offers a sector retry if it expires.
 First Contact is a one-mirror warm-up; later sectors introduce two-, three-, and four-reflection routes, ending with a three-channel synchronization puzzle. Use the **Hint** button or press **H** to cycle through progressive clues for the current sector.
 Scores start at 1,000 per sector with three stars at or under par; each extra mirror rotation costs 150 points, with at least one star retained for a completed sector.
+Sector victories show an animated score-and-star summary with next-sector and replay actions. The final sector opens a campaign-completion screen with total score and campaign stars; a timed failure offers retry and campaign restart actions.
 Sound effects are synthesized with Web Audio for mirror interactions, redirected lasers, receiver locks, gate activation, and victories. A soft looping ambient score can be enabled or muted independently.
 
 ## Project structure

@@ -128,17 +128,6 @@ export class Renderer {
     this.drawSignalCinematic(game, time);
 
     if (game.state === "paused") this.drawOverlay("SYSTEM PAUSED", "Resume when you're ready");
-    if (game.state === "failed") {
-      this.drawOverlay("TIME EXPIRED", "Retry Cold Current to restore the countdown.");
-    }
-    if (game.state === "complete") {
-      this.drawOverlay(
-        game.isFinalLevel ? "SIGNAL UNLOCKED" : "ALIGNMENT COMPLETE",
-        game.isFinalLevel ? "All sectors are online" : "Receiver connection established",
-        game,
-        time
-      );
-    }
     if (game.state === "transition-out" || game.state === "transition-in") {
       this.drawTransitionOverlay(game);
     }
@@ -1137,80 +1126,25 @@ export class Renderer {
     context.restore();
   }
 
-  drawOverlay(title, subtitle, game = null, time = 0) {
+  drawOverlay(title, subtitle) {
     const { left, top, boardWidth, boardHeight } = this.layout;
     const context = this.context;
     const centerX = left + boardWidth / 2;
     const centerY = top + boardHeight / 2;
-    const timedOut = title === "TIME EXPIRED";
-    const elapsed = game ? Math.max(0, time - game.completedAt) : 0;
-    const overlayAlpha = game
-      ? this.reduceMotion ? 0.76 : Math.min(0.76, elapsed / 280 * 0.76)
-      : 0.72;
     context.save();
-    context.fillStyle = `rgba(5, 10, 19, ${overlayAlpha})`;
+    context.fillStyle = "rgba(5, 10, 19, 0.72)";
     context.fillRect(left, top, boardWidth, boardHeight);
     context.textAlign = "center";
-    context.fillStyle = timedOut ? "#ff9186" : COLORS.cyan;
+    context.fillStyle = COLORS.cyan;
     context.font = '500 10px "DM Mono", monospace';
-    context.fillText(
-      timedOut ? "MISSION WINDOW CLOSED" : "CIRCUIT STATUS // VERIFIED",
-      centerX,
-      centerY - (game ? 49 : 13)
-    );
+    context.fillText("SYSTEM STATUS", centerX, centerY - 13);
     context.fillStyle = COLORS.text;
-    context.font = `600 ${Math.max(17, this.layout.cell * (game ? 0.3 : 0.34))}px "Space Grotesk", sans-serif`;
-    context.fillText(title, centerX, centerY + (game ? -19 : 17));
+    context.font = `600 ${Math.max(17, this.layout.cell * 0.34)}px "Space Grotesk", sans-serif`;
+    context.fillText(title, centerX, centerY + 17);
     context.fillStyle = "#9aa9be";
     context.font = '400 11px "Space Grotesk", sans-serif';
-    context.fillText(subtitle, centerX, centerY + (game ? 7 : 42));
-    if (game) {
-      this.drawVictorySummary(game, centerX, centerY + 42, elapsed);
-    }
+    context.fillText(subtitle, centerX, centerY + 42);
     context.restore();
-  }
-
-  drawVictorySummary(game, centerX, centerY, elapsed) {
-    const context = this.context;
-    for (let index = 0; index < 3; index += 1) {
-      const progress = this.reduceMotion
-        ? 1
-        : Math.min(1, Math.max(0, (elapsed - index * 110) / 300));
-      const scale = 0.55 + (1 - Math.cos(progress * Math.PI)) * 0.225;
-      context.save();
-      context.translate(centerX + (index - 1) * 34, centerY);
-      context.scale(scale, scale);
-      context.globalAlpha = progress === 0 ? 0.35 : 0.5 + progress * 0.5;
-      context.beginPath();
-      for (let point = 0; point < 10; point += 1) {
-        const angle = -Math.PI / 2 + point * Math.PI / 5;
-        const radius = point % 2 === 0 ? 12 : 5.3;
-        const x = Math.cos(angle) * radius;
-        const y = Math.sin(angle) * radius;
-        if (point === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      }
-      context.closePath();
-      const earned = index < game.stars;
-      context.fillStyle = earned ? "#ffe39b" : "rgba(166, 183, 207, 0.12)";
-      context.strokeStyle = earned ? "#fff2c9" : "rgba(166, 183, 207, 0.55)";
-      context.lineWidth = 1.3;
-      context.shadowColor = earned ? "#ffc85f" : "transparent";
-      context.shadowBlur = earned ? 10 : 0;
-      if (earned) context.fill();
-      context.stroke();
-      context.restore();
-    }
-
-    const countProgress = this.reduceMotion ? 1 : Math.min(1, elapsed / 460);
-    const score = Math.round(game.levelScore * countProgress);
-    context.textAlign = "center";
-    context.fillStyle = "#e7f2ff";
-    context.font = '500 10px "DM Mono", monospace';
-    context.fillText(`${game.stars}/3 STARS  ·  SCORE ${score}`, centerX, centerY + 27);
-    context.fillStyle = "#91a0b7";
-    context.font = '400 9px "DM Mono", monospace';
-    context.fillText(`TOTAL ${game.totalScore}  ·  TURNS ${String(game.moves).padStart(2, "0")} / PAR ${String(game.level.parMoves).padStart(2, "0")}`, centerX, centerY + 43);
   }
 
   drawTransitionOverlay(game) {
