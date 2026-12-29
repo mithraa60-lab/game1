@@ -143,6 +143,7 @@ export class Game {
       this.start();
       return;
     }
+    this.audio.setPaused(false).catch(() => this.reportAudioError());
     if (this.state === "failed") {
       this.loadLevel("playing");
       this.announce(`Retrying ${this.level.name}. Route E1 before the timer expires.`);
