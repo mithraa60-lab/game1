@@ -243,6 +243,7 @@ export class Game {
       this.announce("Game paused.");
     } else if (this.state === "paused") {
       this.state = "playing";
+      if (this.refreshBeams()) return;
       this.announce("Game resumed.");
     } else {
       return;
@@ -551,7 +552,9 @@ export class Game {
       this.player.stop();
       this.drag = null;
       this.elements.hintMessage.hidden = true;
-      this.announce("Receiver detected the cyan E1 beam. Signal lock confirming.");
+      this.announce(this.level.receivers
+        ? "All three assigned receivers are synchronized. Signal lock confirming."
+        : "Receiver detected the cyan E1 beam. Signal lock confirming.");
       this.updateControls();
       return true;
     }
@@ -618,8 +621,10 @@ export class Game {
   }
 
   updateMirrorAnimations(time) {
+    let active = false;
     for (const mirror of this.level.mirrors) {
       if (mirror.rotationStartedAt === null) continue;
+      active = true;
       const duration = this.renderer.reduceMotion ? 0 : 220;
       const progress = duration === 0 ? 1 : Math.min(1, Math.max(0, (time - mirror.rotationStartedAt) / duration));
       const eased = 1 - (1 - progress) ** 3;
@@ -629,6 +634,7 @@ export class Game {
         mirror.rotationStartedAt = null;
       }
     }
+    return active;
   }
 
   updateReadout() {
@@ -719,7 +725,9 @@ export class Game {
       message = "Signal confirmed. The security gate is lifting.";
     } else if (this.state === "detecting") {
       phase = "RECEIVER SCANNING // SIGNAL DETECTED";
-      message = "Receiver acquired E1. Confirming the circuit.";
+      message = this.level.receivers
+        ? "All three channels reached their assigned receivers. Confirming synchronization."
+        : "Receiver acquired E1. Confirming the circuit.";
     } else if (this.state === "complete") {
       phase = "GATE CLEAR // OBJECTIVE COMPLETE";
       message = this.isFinalLevel
@@ -770,14 +778,16 @@ export class Game {
   loop(time) {
     const delta = this.lastFrameTime === null ? 0 : (time - this.lastFrameTime) / 1000;
     this.lastFrameTime = time;
-    this.updateMirrorAnimations(time);
+    const mirrorAnimationActive = this.state === "playing" || this.state === "paused"
+      ? this.updateMirrorAnimations(time)
+      : false;
     this.updateCompletionSequence(time);
     this.updateLevelTransition(time);
     if (this.state === "playing") {
       this.updateCountdown(delta);
       if (this.state === "playing") {
         this.updateMovingObstacles(Math.min(delta, 0.05));
-        if (this.movingObstacles.length > 0) {
+        if (this.movingObstacles.length > 0 || mirrorAnimationActive) {
           this.refreshBeams();
         }
         if (this.state === "playing") {
@@ -788,6 +798,8 @@ export class Game {
           this.collisionAnnounced = collision;
         }
       }
+    } else if (this.state === "paused" && mirrorAnimationActive) {
+      this.refreshBeams();
     }
     this.renderer.render(this, time);
     this.animationFrame = requestAnimationFrame(this.loop);

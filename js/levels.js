@@ -218,15 +218,22 @@ function rayBoxDistance(origin, direction, box) {
 }
 
 function wallDistance(origin, direction) {
-  if (direction.x > EPSILON) return (GRID.columns - origin.x) / direction.x;
-  if (direction.x < -EPSILON) return (0 - origin.x) / direction.x;
-  if (direction.y > EPSILON) return (GRID.rows - origin.y) / direction.y;
-  if (direction.y < -EPSILON) return (0 - origin.y) / direction.y;
-  return Infinity;
+  let distance = Infinity;
+  if (direction.x > EPSILON) distance = Math.min(distance, (GRID.columns - origin.x) / direction.x);
+  if (direction.x < -EPSILON) distance = Math.min(distance, (0 - origin.x) / direction.x);
+  if (direction.y > EPSILON) distance = Math.min(distance, (GRID.rows - origin.y) / direction.y);
+  if (direction.y < -EPSILON) distance = Math.min(distance, (0 - origin.y) / direction.y);
+  return distance;
+}
+
+function mirrorAngle(mirror) {
+  return Number.isFinite(mirror.angle)
+    ? mirror.angle
+    : (mirror.slash ? -Math.PI / 4 : Math.PI / 4);
 }
 
 function reflectedDirection(direction, mirror) {
-  const angle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+  const angle = mirrorAngle(mirror);
   const normal = { x: -Math.sin(angle), y: Math.cos(angle) };
   const projection = 2 * (direction.x * normal.x + direction.y * normal.y);
   let x = direction.x - projection * normal.x;
@@ -280,7 +287,7 @@ export function traceBeam(level, emitter = levelEmitters(level)[0], obstacles = 
 
     for (let index = 0; index < level.mirrors.length; index += 1) {
       const mirror = level.mirrors[index];
-      const angle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+      const angle = mirrorAngle(mirror);
       const center = { x: mirror.x + 0.5, y: mirror.y + 0.5 };
       const tangent = { x: Math.cos(angle) * MIRROR_HALF_LENGTH, y: Math.sin(angle) * MIRROR_HALF_LENGTH };
       const distance = raySegmentDistance(
@@ -312,7 +319,7 @@ export function traceBeam(level, emitter = levelEmitters(level)[0], obstacles = 
     if (nearest.distance > EPSILON) path.push(endpoint);
     if (nearest.type !== "mirror") return finish(nearest.type, nearest.object);
 
-    const directionKey = `${nearest.index}:${Math.round(direction.x)},${Math.round(direction.y)}`;
+    const directionKey = `${nearest.index}:${Math.round(Math.atan2(direction.y, direction.x) * 1e7)}`;
     if (visited.has(directionKey)) return finish("loop", nearest.object);
     visited.add(directionKey);
     direction = reflectedDirection(direction, nearest.object);

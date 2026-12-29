@@ -72,6 +72,9 @@ export class Player {
     while (queueIndex < queue.length && !previous.has(goalKey)) {
       const current = queue[queueIndex];
       queueIndex += 1;
+      const currentKey = this.cellKey(current.x, current.y);
+      const fromX = currentKey === startKey ? this.x : current.x + 0.5;
+      const fromY = currentKey === startKey ? this.y : current.y + 0.5;
       for (const [xOffset, yOffset] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const x = current.x + xOffset;
         const y = current.y + yOffset;
@@ -82,7 +85,8 @@ export class Player {
           y < 0 ||
           y >= GRID.rows ||
           previous.has(key) ||
-          this.isBlocked(x, y, obstacles)
+          this.isBlocked(x, y, obstacles) ||
+          !this.canTraverse(fromX, fromY, x + 0.5, y + 0.5, obstacles)
         ) {
           continue;
         }
@@ -213,14 +217,19 @@ export class Player {
   }
 
   isBlocked(x, y, obstacles) {
-    return obstacles.some((obstacle) => {
-      const width = obstacle.width || 1;
-      const height = obstacle.height || 1;
-      return obstacle.x < x + 1 &&
-        obstacle.x + width > x &&
-        obstacle.y < y + 1 &&
-        obstacle.y + height > y;
-    });
+    return !this.canOccupy(x + 0.5, y + 0.5, obstacles);
+  }
+
+  canTraverse(startX, startY, endX, endY, obstacles) {
+    const distance = Math.hypot(endX - startX, endY - startY);
+    const steps = Math.max(1, Math.ceil(distance / (this.radius * 0.45)));
+    for (let step = 1; step <= steps; step += 1) {
+      const progress = step / steps;
+      const x = startX + (endX - startX) * progress;
+      const y = startY + (endY - startY) * progress;
+      if (!this.canOccupy(x, y, obstacles)) return false;
+    }
+    return true;
   }
 
   cellKey(x, y) {
