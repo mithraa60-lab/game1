@@ -18,10 +18,10 @@ Open `index.html` in a modern browser. If your browser restricts JavaScript modu
 - Use **Reset** to restart from the first sector.
 - Open **How to play** for animated laser, mirror, receiver, and security-gate tutorials.
 
-The game has four sectors, each with a pulsing receiver, an animated security gate, movable and rotatable mirrors, and three animated emitter channels. Route the cyan E1 beam to the receiver to trigger the gate-opening sequence; E2 and E3 are auxiliary channels. Complete each circuit to unlock the next one.
+The game has five sectors, each with pulsing receivers, an animated security gate, movable and rotatable mirrors, and three animated emitter channels. Route the cyan E1 beam to the receiver in the first four sectors; the final Harmonic Convergence sector requires all three assigned receivers to be lit by E1, E2, and E3 simultaneously. Complete each circuit to unlock the next one.
 The drone uses smooth, time-based movement with solid room-edge and device collisions; pointer destinations route around blocked cells.
 Laser paths use ray/segment intersections and vector reflection at mirrors, terminate at receivers, emitters, obstacles, or room walls, and render their actual impact points. Cold Current adds two continuously moving pylons that collide with the drone and dynamically interrupt laser beams; route E1 to the receiver within 75 seconds. The countdown pauses with the game, flashes as time runs low, and offers a sector retry if it expires.
-First Contact is a one-mirror warm-up; later sectors introduce two-, three-, and four-reflection routes. Use the **Hint** button or press **H** to cycle through progressive clues for the current sector.
+First Contact is a one-mirror warm-up; later sectors introduce two-, three-, and four-reflection routes, ending with a three-channel synchronization puzzle. Use the **Hint** button or press **H** to cycle through progressive clues for the current sector.
 Scores start at 1,000 per sector with three stars at or under par; each extra mirror rotation costs 150 points, with at least one star retained for a completed sector.
 
 ## Project structure

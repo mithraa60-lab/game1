@@ -213,6 +213,28 @@ export class Game {
     }));
   }
 
+  getReceivers() {
+    return this.level.receivers || [this.level.receiver];
+  }
+
+  isReceiverActive(receiver) {
+    if (!this.level.receivers) {
+      return this.beam.hit && this.beam.hitObject === receiver;
+    }
+    const assignedEmitter = this.level.emitters[receiver.emitterIndex];
+    return this.beams.some((beam) =>
+      beam.emitter === assignedEmitter &&
+      beam.hitType === "receiver" &&
+      beam.hitObject === receiver
+    );
+  }
+
+  areReceiversSynchronized() {
+    if (!this.level.receivers) return this.beam.hit;
+    return this.level.receivers.length > 0 &&
+      this.level.receivers.every((receiver) => this.isReceiverActive(receiver));
+  }
+
   togglePause() {
     this.player.clearInput();
     this.drag = null;
@@ -389,7 +411,7 @@ export class Game {
   isMirrorPlacementValid(index, x, y) {
     if (x < 0 || x >= GRID.columns || y < 0 || y >= GRID.rows) return false;
     if (this.level.emitters.some((emitter) => emitter.x === x && emitter.y === y)) return false;
-    if (this.level.receiver.x === x && this.level.receiver.y === y) return false;
+    if (this.getReceivers().some((receiver) => receiver.x === x && receiver.y === y)) return false;
     if (this.level.mirrors.some((mirror, mirrorIndex) => mirrorIndex !== index && mirror.x === x && mirror.y === y)) {
       return false;
     }
@@ -410,7 +432,7 @@ export class Game {
 
   updateMovingObstacles(delta) {
     if (delta <= 0) return;
-    const staticObjects = [...this.level.emitters, this.level.receiver, ...this.level.mirrors];
+    const staticObjects = [...this.level.emitters, ...this.getReceivers(), ...this.level.mirrors];
     this.movingObstacles.forEach((obstacle, index) => {
       const axis = obstacle.axis === "x" ? "centerX" : "centerY";
       let nextPosition = obstacle[axis] + obstacle.speed * delta * obstacle.direction;
@@ -492,7 +514,7 @@ export class Game {
     return [
       ...this.level.mirrors,
       ...this.level.emitters,
-      this.level.receiver,
+      ...this.getReceivers(),
       ...this.movingObstacles
     ];
   }
@@ -520,7 +542,8 @@ export class Game {
   refreshBeams() {
     this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
-    if (this.state === "playing" && this.beam.hit) {
+    if (this.level.receivers && this.state === "playing") this.updateObjective();
+    if (this.state === "playing" && this.areReceiversSynchronized()) {
       this.state = "detecting";
       this.detectionProgress = 0;
       this.detectionStartedAt = performance.now();
@@ -684,6 +707,10 @@ export class Game {
     if (this.state === "title") {
       phase = "SYSTEM STANDBY";
       message = "Route the cyan E1 beam to the receiver.";
+    } else if (this.state === "playing" && this.level.receivers) {
+      const activeCount = this.level.receivers.filter((receiver) => this.isReceiverActive(receiver)).length;
+      phase = `SYNCHRONIZATION // ${activeCount}/${this.level.receivers.length} RECEIVERS`;
+      message = `${activeCount} of ${this.level.receivers.length} assigned receivers aligned. Keep every beam on target at once.`;
     } else if (this.state === "paused") {
       phase = "SYSTEM PAUSED";
       message = "Resume when you are ready to continue the alignment.";

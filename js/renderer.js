@@ -95,18 +95,20 @@ export class Renderer {
     this.drawSecurityGate(game, time);
     this.drawGrid();
     this.drawMovingObstacleTracks(game, time);
-    const signalActive = game.beam.hit;
     const gateOpen = game.state === "opening" || game.state === "complete";
     const beamCharged = game.state === "detecting" || gateOpen;
     game.beams.forEach((beam, index) => this.drawBeam(beam, beamCharged, time, index));
     game.level.emitters.forEach((emitter, index) => this.drawEmitter(emitter, time, index));
-    this.drawReceiver(
-      game.level.receiver,
-      signalActive,
-      time,
-      game.detectionProgress,
-      game.state === "detecting"
-    );
+    game.getReceivers().forEach((receiver) => {
+      const active = game.isReceiverActive(receiver);
+      this.drawReceiver(
+        receiver,
+        active,
+        time,
+        game.state === "detecting" ? game.detectionProgress : Number(active),
+        game.state === "detecting"
+      );
+    });
     this.drawMovingObstacles(game, time);
     game.level.mirrors.forEach((mirror, index) => {
       const dragging = game.drag && game.drag.index === index && game.drag.moved;
@@ -755,26 +757,28 @@ export class Renderer {
     const x = left + (receiver.x + 0.5) * cell;
     const y = top + (receiver.y + 0.5) * cell;
     const context = this.context;
+    const color = receiver.color || "98, 229, 245";
+    const channelColor = `rgb(${color})`;
     const pulse = this.reduceMotion ? 0.5 : (Math.sin(time * 0.004) + 1) * 0.5;
     const brightness = active ? 0.7 + pulse * 0.3 : 0.18 + pulse * 0.12;
     context.save();
     const glow = context.createRadialGradient(x, y, 0, x, y, cell * (active ? 0.48 : 0.36));
-    glow.addColorStop(0, `rgba(98, 229, 245, ${brightness * 0.34})`);
-    glow.addColorStop(1, "rgba(98, 229, 245, 0)");
+    glow.addColorStop(0, `rgba(${color}, ${brightness * 0.34})`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
     context.fillStyle = glow;
     context.beginPath();
     context.arc(x, y, cell * (active ? 0.48 : 0.36), 0, Math.PI * 2);
     context.fill();
-    context.strokeStyle = active ? COLORS.cyan : `rgba(98, 229, 245, ${0.38 + pulse * 0.2})`;
+    context.strokeStyle = active ? channelColor : `rgba(${color}, ${0.38 + pulse * 0.2})`;
     context.lineWidth = active ? 2.5 : 1.6;
-    context.shadowColor = COLORS.cyan;
+    context.shadowColor = channelColor;
     context.shadowBlur = active ? 16 + pulse * 18 : 5 + pulse * 5;
     context.beginPath();
     context.arc(x, y, cell * (0.2 + pulse * 0.035), 0, Math.PI * 2);
     context.stroke();
     context.beginPath();
     context.arc(x, y, cell * (0.075 + pulse * 0.025), 0, Math.PI * 2);
-    context.fillStyle = active ? `rgba(216, 253, 255, ${brightness})` : `rgba(98, 229, 245, ${brightness})`;
+    context.fillStyle = active ? `rgba(216, 253, 255, ${brightness})` : `rgba(${color}, ${brightness})`;
     context.fill();
     if (detecting) {
       context.globalAlpha = 1 - detectionProgress * 0.72;
@@ -785,7 +789,10 @@ export class Renderer {
       context.stroke();
     }
     context.restore();
-    this.drawLabel("RECEIVER", x, y + cell * 0.48, "center");
+    const label = receiver.id && receiver.emitterIndex !== undefined
+      ? `${receiver.id} / E${receiver.emitterIndex + 1}`
+      : "RECEIVER";
+    this.drawLabel(label, x, y + cell * 0.48, "center");
   }
 
   drawSecurityGate(game, time) {

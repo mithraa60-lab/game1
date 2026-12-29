@@ -124,6 +124,38 @@ export const LEVELS = Object.freeze([
       { x: 6, y: 2, slash: true },
       { x: 6, y: 5, slash: true }
     ]
+  },
+  {
+    name: "Harmonic Convergence",
+    accent: "101, 218, 237",
+    environment: "prism",
+    parMoves: 6,
+    challenge: "SYNCHRONIZATION // THREE CHANNELS",
+    objective: "Route E1, E2, and E3 through advanced mirror paths. All three assigned receivers must glow simultaneously to unlock the gate.",
+    hints: [
+      "E1: set the lower-left and mid-left mirrors to '/' to route upward, then right into R1.",
+      "E2: set both mirrors in column 4 to '\\' to route downward, then right into R2.",
+      "E3: set the upper-right and lower-right mirrors to '/' to route down, then left into R3.",
+      "Each receiver is assigned to one beam channel. All three must be lit at once; a wrong channel does not count."
+    ],
+    emitters: [
+      { x: 0, y: 5, direction: "right" },
+      { x: 0, y: 1, direction: "right" },
+      { x: 8, y: 3, direction: "left" }
+    ],
+    receivers: [
+      { id: "R1", x: 7, y: 2, emitterIndex: 0, color: "105, 237, 255" },
+      { id: "R2", x: 7, y: 4, emitterIndex: 1, color: "130, 152, 255" },
+      { id: "R3", x: 3, y: 5, emitterIndex: 2, color: "211, 151, 255" }
+    ],
+    mirrors: [
+      { x: 2, y: 5, slash: false },
+      { x: 2, y: 2, slash: false },
+      { x: 3, y: 1, slash: true },
+      { x: 3, y: 4, slash: true },
+      { x: 6, y: 3, slash: false },
+      { x: 6, y: 5, slash: false }
+    ]
   }
 ]);
 
@@ -139,6 +171,10 @@ const MIRROR_HALF_LENGTH = 0.195;
 
 function levelEmitters(level) {
   return level.emitters || [level.emitter];
+}
+
+function levelReceivers(level) {
+  return level.receivers || [level.receiver];
 }
 
 function cross(first, second) {
@@ -261,7 +297,7 @@ export function traceBeam(level, emitter = levelEmitters(level)[0], obstacles = 
         type: "emitter",
         object: candidate
       })),
-      { type: "receiver", object: level.receiver },
+      ...levelReceivers(level).map((receiver) => ({ type: "receiver", object: receiver })),
       ...obstacles.map((obstacle) => ({ type: "obstacle", object: obstacle }))
     ]) {
       const distance = rayBoxDistance(origin, direction, object.object);
