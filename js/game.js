@@ -1,3 +1,4 @@
+import { AudioEngine } from "./audio.js";
 import { GRID, LEVELS, traceBeams } from "./levels.js";
 import { Player } from "./player.js";
 
@@ -5,6 +6,8 @@ export class Game {
   constructor(renderer, elements) {
     this.renderer = renderer;
     this.elements = elements;
+    this.audio = new AudioEngine();
+    this.audioErrorAnnounced = false;
     this.state = "title";
     this.levelIndex = 0;
     this.moves = 0;
@@ -38,6 +41,7 @@ export class Game {
     this.beams = traceBeams(this.level, this.movingObstacles);
     this.beam = this.beams[0];
     this.bindEvents();
+    this.updateAudioControls();
     this.updateControls();
     this.updateReadout();
     this.loop = this.loop.bind(this);
@@ -58,6 +62,8 @@ export class Game {
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
     this.elements.hintButton.addEventListener("click", () => this.showHint());
+    this.elements.audioEffects.addEventListener("click", () => this.toggleAudioEffects());
+    this.elements.audioMusic.addEventListener("click", () => this.toggleAudioMusic());
     this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointerDown(event));
     this.elements.canvas.addEventListener("pointermove", (event) => this.handlePointerMove(event));
     this.elements.canvas.addEventListener("pointerup", (event) => this.handlePointerUp(event));
@@ -75,6 +81,7 @@ export class Game {
 
   start() {
     if (this.state !== "title") return;
+    this.playSound("start");
     this.closeTutorial(false);
     this.state = "playing";
     this.announce(`Sector ${this.levelIndex + 1}: ${this.level.name}. Rotate or move a mirror to route the beam.`);
@@ -241,9 +248,11 @@ export class Game {
     this.drag = null;
     if (this.state === "playing") {
       this.state = "paused";
+      this.audio.setPaused(true);
       this.announce("Game paused.");
     } else if (this.state === "paused") {
       this.state = "playing";
+      this.audio.setPaused(false).catch(() => this.reportAudioError());
       if (this.refreshBeams()) return;
       this.announce("Game resumed.");
     } else {
@@ -476,6 +485,7 @@ export class Game {
   placeMirror(index, x, y) {
     if (!this.isMirrorPlacementValid(index, x, y)) {
       this.setMirrorFeedback(index, "blocked");
+      this.playSound("blocked");
       this.announce("Mirror placement blocked. Use an open tile away from the drone and devices.");
       return false;
     }
@@ -484,6 +494,8 @@ export class Game {
     mirror.x = x;
     mirror.y = y;
     this.setMirrorFeedback(index, "moved");
+    this.playSound("mirror");
+    this.playSound("laser");
     if (!this.refreshBeams()) {
       this.announce(`Mirror ${index + 1} moved to tile ${x + 1}, ${y + 1}.`);
     }
@@ -536,6 +548,8 @@ export class Game {
     mirror.rotationTarget = mirror.angle + angleDelta;
     mirror.rotationStartedAt = now;
     this.setMirrorFeedback(index, "rotated");
+    this.playSound("mirror");
+    this.playSound("laser");
     this.moves += 1;
     this.updateReadout();
     if (!this.refreshBeams()) this.announce(`Mirror ${index + 1} rotated.`);
@@ -554,6 +568,7 @@ export class Game {
       this.player.stop();
       this.drag = null;
       this.elements.hintMessage.hidden = true;
+      this.playSound("receiver");
       this.announce(this.level.receivers
         ? "All three assigned receivers are synchronized. Signal lock confirming."
         : "Receiver detected the cyan E1 beam. Signal lock confirming.");
@@ -572,6 +587,7 @@ export class Game {
         this.detectionStartedAt = null;
         this.state = "opening";
         this.gateStartedAt = time;
+        this.playSound("gate");
         this.announce("Signal locked. Security gate opening.");
         this.updateControls();
       }
@@ -590,6 +606,7 @@ export class Game {
       this.stars = this.levelScore >= 950 ? 3 : this.levelScore >= 650 ? 2 : 1;
       this.totalScore += this.levelScore;
       this.updateReadout();
+      this.playSound("victory");
       const timeLeft = this.countdownTotalMs > 0
         ? ` ${Math.ceil(this.countdownRemainingMs / 1000)} seconds remaining.`
         : "";
@@ -646,6 +663,72 @@ export class Game {
     this.elements.movesReadout.textContent = String(this.moves).padStart(2, "0");
     this.elements.scoreReadout.textContent = String(this.totalScore).padStart(5, "0");
     this.updateSignalDisplay();
+  }
+
+  updateAudioControls() {
+    const audioControls = [
+      {
+        button: this.elements.audioEffects,
+        enabled: this.audio.effectsEnabled,
+        label: "Sound effects",
+        activeText: "SFX ON",
+        inactiveText: "SFX OFF"
+      },
+      {
+        button: this.elements.audioMusic,
+        enabled: this.audio.musicEnabled,
+        label: "Background music",
+        activeText: "MUSIC ON",
+        inactiveText: "MUSIC OFF"
+      }
+    ];
+
+    for (const control of audioControls) {
+      control.button.disabled = !this.audio.available;
+      control.button.setAttribute("aria-pressed", String(control.enabled && this.audio.available));
+      control.button.setAttribute(
+        "aria-label",
+        this.audio.available
+          ? `${control.enabled ? "Disable" : "Enable"} ${control.label.toLowerCase()}`
+          : `${control.label} unavailable`
+      );
+      control.button.querySelector("span").textContent = this.audio.available
+        ? control.enabled ? control.activeText : control.inactiveText
+        : "UNAVAILABLE";
+    }
+  }
+
+  toggleAudioEffects() {
+    this.audio.setEffectsEnabled(!this.audio.effectsEnabled);
+    this.updateAudioControls();
+    if (this.audio.effectsEnabled) this.playSound("start");
+  }
+
+  toggleAudioMusic() {
+    const enabled = !this.audio.musicEnabled;
+    this.audio.setMusicEnabled(enabled).then(() => {
+      this.audioErrorAnnounced = false;
+      if (enabled && this.audio.effectsEnabled) this.audio.play("start");
+    }).catch(() => this.reportAudioError());
+    this.updateAudioControls();
+  }
+
+  playSound(name) {
+    if (!this.audio.available || !this.audio.effectsEnabled) return;
+    this.audio.unlock().then(() => {
+      this.audioErrorAnnounced = false;
+      this.audio.play(name);
+    }).catch(() => this.reportAudioError());
+  }
+
+  reportAudioError() {
+    if (this.audioErrorAnnounced) return;
+    this.audioErrorAnnounced = true;
+    if (this.audio.musicEnabled) {
+      this.audio.setMusicEnabled(false);
+      this.updateAudioControls();
+    }
+    this.announce("Audio could not start. Check your browser audio settings and try again.");
   }
 
   updateSignalDisplay() {
@@ -868,6 +951,7 @@ export class Game {
     cancelAnimationFrame(this.animationFrame);
     window.clearTimeout(this.startScreenTimeout);
     window.clearTimeout(this.notificationTimeout);
+    this.audio.destroy();
     this.renderer.destroy();
   }
 }

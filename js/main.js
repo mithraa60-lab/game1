@@ -43,6 +43,8 @@ const elements = {
   notificationText: document.querySelector("#game-notification-text"),
   hintMessage: document.querySelector("#hint-message"),
   hintButton: document.querySelector("#hint-button"),
+  audioEffects: document.querySelector("#audio-effects-toggle"),
+  audioMusic: document.querySelector("#audio-music-toggle"),
   status: document.querySelector("#state-message"),
   start: document.querySelector("#start-button"),
   restart: document.querySelector("#restart-button"),
