@@ -1,3 +1,7 @@
+html {
+  overflow-x: clip;
+}
+
 :root {
   color-scheme: dark;
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
@@ -15,7 +19,7 @@
 }
 
 body {
-  min-width: 320px;
+  min-width: min(320px, 100%);
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
@@ -95,7 +99,7 @@ a {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 31px;
+  min-height: 36px;
   padding: 0 8px;
   border: 1px solid rgba(126, 158, 195, 0.18);
   border-radius: 6px;
@@ -920,20 +924,39 @@ h1 span {
   display: none !important;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 920px) {
   .topbar {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand audio"
+      "hud hud";
     align-content: center;
     gap: 8px;
     padding: 10px 0;
   }
 
+  .brand { grid-area: brand; }
+
   .audio-controls {
+    grid-area: audio;
     justify-content: flex-end;
   }
 
+  .audio-toggle {
+    min-height: 40px;
+  }
+
+  .objective-hint {
+    min-height: 40px;
+  }
+
+  .button {
+    min-height: 44px;
+  }
+
   .hud {
+    grid-area: hud;
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
     gap: 5px;

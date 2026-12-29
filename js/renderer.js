@@ -21,6 +21,7 @@ export class Renderer {
     this.particleWidth = 0;
     this.particleHeight = 0;
     this.dpr = 1;
+    this.lastParticleRender = 0;
     this.layout = null;
     this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.particles = Array.from({ length: 92 }, () => ({
@@ -48,7 +49,7 @@ export class Renderer {
     if (!bounds.width || !bounds.height) return;
     this.width = bounds.width;
     this.height = bounds.height;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 640 ? 1.5 : 2);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -59,6 +60,8 @@ export class Renderer {
     this.particleCanvas.width = Math.round(this.particleWidth * this.dpr);
     this.particleCanvas.height = Math.round(this.particleHeight * this.dpr);
     this.particleContext.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.drawParticles(0);
+    this.lastParticleRender = 0;
   }
 
   createLayout() {
@@ -80,8 +83,12 @@ export class Renderer {
   }
 
   render(game, time) {
-    this.drawParticles(time);
+    if (!this.reduceMotion && time - this.lastParticleRender >= 1000 / 30) {
+      this.drawParticles(time);
+      this.lastParticleRender = time;
+    }
     if (!this.layout) return;
+    if (game.state === "failed" || game.state === "complete") return;
     const context = this.context;
     context.clearRect(0, 0, this.width, this.height);
 
