@@ -20,6 +20,7 @@ Open `index.html` in a modern browser. If your browser restricts JavaScript modu
 
 The game has three sectors, each with a receiver, movable and rotatable mirrors, and three animated emitter channels. Route the cyan E1 beam to the receiver; E2 and E3 are auxiliary channels. Complete each circuit to unlock the next one.
 The drone uses smooth, time-based movement with solid room-edge and device collisions; pointer destinations route around blocked cells.
+Laser paths use ray/segment intersections and vector reflection at mirrors, terminate at receivers, emitters, obstacles, or room walls, and render their actual impact points.
 
 ## Project structure
 

@@ -52,44 +52,156 @@ const DIRECTIONS = Object.freeze({
   up: { x: 0, y: -1 }
 });
 
-const REFLECTIONS = Object.freeze({
-  slash: Object.freeze({ right: "up", up: "right", left: "down", down: "left" }),
-  backslash: Object.freeze({ right: "down", down: "right", left: "up", up: "left" })
-});
+const EPSILON = 1e-7;
+const MIRROR_HALF_LENGTH = 0.195;
 
 function levelEmitters(level) {
   return level.emitters || [level.emitter];
 }
 
-export function traceBeam(level, emitter = levelEmitters(level)[0]) {
-  const mirrors = new Map(level.mirrors.map((mirror) => [`${mirror.x},${mirror.y}`, mirror]));
-  const cells = [];
-  const visited = new Set();
-  let x = emitter.x;
-  let y = emitter.y;
-  let direction = emitter.direction;
+function cross(first, second) {
+  return first.x * second.y - first.y * second.x;
+}
 
-  for (let step = 0; step < GRID.columns * GRID.rows * 4; step += 1) {
-    const vector = DIRECTIONS[direction];
-    x += vector.x;
-    y += vector.y;
-    if (x < 0 || x >= GRID.columns || y < 0 || y >= GRID.rows) break;
+function raySegmentDistance(origin, direction, first, second) {
+  const segment = { x: second.x - first.x, y: second.y - first.y };
+  const offset = { x: first.x - origin.x, y: first.y - origin.y };
+  const denominator = cross(direction, segment);
+  if (Math.abs(denominator) < EPSILON) return Infinity;
 
-    cells.push({ x, y });
-    if (x === level.receiver.x && y === level.receiver.y) {
-      return { cells, hit: true, emitter };
+  const distance = cross(offset, segment) / denominator;
+  const segmentPosition = cross(offset, direction) / denominator;
+  if (distance <= EPSILON || segmentPosition < -EPSILON || segmentPosition > 1 + EPSILON) return Infinity;
+  return distance;
+}
+
+function rayBoxDistance(origin, direction, box) {
+  let entry = -Infinity;
+  let exit = Infinity;
+  for (const axis of ["x", "y"]) {
+    const minimum = box[axis];
+    const maximum = minimum + 1;
+    if (Math.abs(direction[axis]) < EPSILON) {
+      if (origin[axis] < minimum || origin[axis] > maximum) return Infinity;
+      continue;
     }
 
-    const mirror = mirrors.get(`${x},${y}`);
-    if (mirror) {
-      const state = `${x},${y},${direction}`;
-      if (visited.has(state)) break;
-      visited.add(state);
-      direction = REFLECTIONS[mirror.slash ? "slash" : "backslash"][direction];
-    }
+    const first = (minimum - origin[axis]) / direction[axis];
+    const second = (maximum - origin[axis]) / direction[axis];
+    entry = Math.max(entry, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
   }
 
-  return { cells, hit: false, emitter };
+  if (exit < -EPSILON || entry > exit + EPSILON) return Infinity;
+  if (entry > EPSILON) return entry;
+  if (entry >= -EPSILON && exit > EPSILON) return 0;
+  return Infinity;
+}
+
+function wallDistance(origin, direction) {
+  if (direction.x > EPSILON) return (GRID.columns - origin.x) / direction.x;
+  if (direction.x < -EPSILON) return (0 - origin.x) / direction.x;
+  if (direction.y > EPSILON) return (GRID.rows - origin.y) / direction.y;
+  if (direction.y < -EPSILON) return (0 - origin.y) / direction.y;
+  return Infinity;
+}
+
+function reflectedDirection(direction, mirror) {
+  const angle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+  const normal = { x: -Math.sin(angle), y: Math.cos(angle) };
+  const projection = 2 * (direction.x * normal.x + direction.y * normal.y);
+  let x = direction.x - projection * normal.x;
+  let y = direction.y - projection * normal.y;
+  if (Math.abs(x) < EPSILON) x = 0;
+  if (Math.abs(y) < EPSILON) y = 0;
+  const magnitude = Math.hypot(x, y);
+  return { x: x / magnitude, y: y / magnitude };
+}
+
+function appendTraversedCells(cells, origin, endpoint) {
+  const distance = Math.hypot(endpoint.x - origin.x, endpoint.y - origin.y);
+  const steps = Math.max(1, Math.ceil(distance * 2));
+  for (let step = 1; step <= steps; step += 1) {
+    const progress = step / steps;
+    const x = origin.x + (endpoint.x - origin.x) * progress;
+    const y = origin.y + (endpoint.y - origin.y) * progress;
+    const column = Math.max(0, Math.min(GRID.columns - 1, Math.floor(x)));
+    const row = Math.max(0, Math.min(GRID.rows - 1, Math.floor(y)));
+    const previous = cells[cells.length - 1];
+    if (!previous || previous.x !== column || previous.y !== row) cells.push({ x: column, y: row });
+  }
+}
+
+export function traceBeam(level, emitter = levelEmitters(level)[0]) {
+  const cells = [{ x: emitter.x, y: emitter.y }];
+  const path = [{ x: emitter.x + 0.5, y: emitter.y + 0.5 }];
+  const visited = new Set();
+  const emitters = levelEmitters(level);
+  const initialDirection = DIRECTIONS[emitter.direction];
+  if (!initialDirection) throw new Error(`Unknown emitter direction: ${emitter.direction}`);
+  let origin = path[0];
+  let direction = initialDirection;
+  let ignoreSource = true;
+
+  const finish = (hitType, hitObject = null) => ({
+    cells: cells.slice(1),
+    path,
+    hit: hitType === "receiver",
+    hitType,
+    hitObject,
+    emitter
+  });
+
+  for (let interaction = 0; interaction < GRID.columns * GRID.rows * 4; interaction += 1) {
+    let nearest = {
+      distance: wallDistance(origin, direction),
+      type: "wall",
+      object: null
+    };
+
+    for (let index = 0; index < level.mirrors.length; index += 1) {
+      const mirror = level.mirrors[index];
+      const angle = mirror.slash ? -Math.PI / 4 : Math.PI / 4;
+      const center = { x: mirror.x + 0.5, y: mirror.y + 0.5 };
+      const tangent = { x: Math.cos(angle) * MIRROR_HALF_LENGTH, y: Math.sin(angle) * MIRROR_HALF_LENGTH };
+      const distance = raySegmentDistance(
+        origin,
+        direction,
+        { x: center.x - tangent.x, y: center.y - tangent.y },
+        { x: center.x + tangent.x, y: center.y + tangent.y }
+      );
+      if (distance < nearest.distance) nearest = { distance, type: "mirror", object: mirror, index };
+    }
+
+    for (const object of [
+      ...emitters.filter((candidate) => !ignoreSource || candidate !== emitter).map((candidate) => ({
+        type: "emitter",
+        object: candidate
+      })),
+      { type: "receiver", object: level.receiver },
+      ...(level.obstacles || []).map((obstacle) => ({ type: "obstacle", object: obstacle }))
+    ]) {
+      const distance = rayBoxDistance(origin, direction, object.object);
+      if (distance < nearest.distance) nearest = { distance, ...object };
+    }
+
+    const endpoint = {
+      x: origin.x + direction.x * nearest.distance,
+      y: origin.y + direction.y * nearest.distance
+    };
+    appendTraversedCells(cells, origin, endpoint);
+    if (nearest.distance > EPSILON) path.push(endpoint);
+    if (nearest.type !== "mirror") return finish(nearest.type, nearest.object);
+
+    const directionKey = `${nearest.index}:${Math.round(direction.x)},${Math.round(direction.y)}`;
+    if (visited.has(directionKey)) return finish("loop", nearest.object);
+    visited.add(directionKey);
+    direction = reflectedDirection(direction, nearest.object);
+    origin = endpoint;
+    ignoreSource = false;
+  }
+
+  return finish("loop");
 }
 
 export function traceBeams(level) {

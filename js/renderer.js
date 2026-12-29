@@ -457,21 +457,26 @@ export class Renderer {
   }
 
   drawBeam(beam, complete, time, beamIndex) {
-    if (!beam || beam.cells.length === 0) return;
+    if (!beam || (beam.path ? beam.path.length < 2 : beam.cells.length === 0)) return;
     const { left, top, cell } = this.layout;
     const context = this.context;
     const color = BEAM_COLORS[beamIndex % BEAM_COLORS.length];
     const motionTime = this.reduceMotion ? 0 : time;
-    const points = [
-      { x: beam.emitter.x, y: beam.emitter.y },
-      ...beam.cells
+    const points = beam.path || [
+      { x: beam.emitter.x + 0.5, y: beam.emitter.y + 0.5 },
+      ...beam.cells.map((point) => ({ x: point.x + 0.5, y: point.y + 0.5 }))
     ];
-    const pathLength = (points.length - 1) * cell;
+    const segmentLengths = points.slice(1).map((point, index) => {
+      const previous = points[index];
+      return Math.hypot(point.x - previous.x, point.y - previous.y) * cell;
+    });
+    const pathLength = segmentLengths.reduce((total, length) => total + length, 0);
+    if (pathLength <= 0) return;
     const strokePath = () => {
       context.beginPath();
-      context.moveTo(left + (points[0].x + 0.5) * cell, top + (points[0].y + 0.5) * cell);
+      context.moveTo(left + points[0].x * cell, top + points[0].y * cell);
       points.slice(1).forEach((point) => {
-        context.lineTo(left + (point.x + 0.5) * cell, top + (point.y + 0.5) * cell);
+        context.lineTo(left + point.x * cell, top + point.y * cell);
       });
       context.stroke();
     };
@@ -507,13 +512,17 @@ export class Renderer {
     context.setLineDash([]);
 
     for (let particleIndex = 0; particleIndex < 9; particleIndex += 1) {
-      const progress = (motionTime * (0.075 + particleIndex * 0.001) + particleIndex * cell * 0.92 + beamIndex * cell * 0.55) % pathLength;
-      const segmentIndex = Math.min(points.length - 2, Math.floor(progress / cell));
-      const segmentProgress = (progress - segmentIndex * cell) / cell;
+      let progress = (motionTime * (0.075 + particleIndex * 0.001) + particleIndex * cell * 0.92 + beamIndex * cell * 0.55) % pathLength;
+      let segmentIndex = 0;
+      while (segmentIndex < segmentLengths.length - 1 && progress > segmentLengths[segmentIndex]) {
+        progress -= segmentLengths[segmentIndex];
+        segmentIndex += 1;
+      }
+      const segmentProgress = progress / segmentLengths[segmentIndex];
       const start = points[segmentIndex];
       const end = points[segmentIndex + 1];
-      const particleX = left + (start.x + 0.5 + (end.x - start.x) * segmentProgress) * cell;
-      const particleY = top + (start.y + 0.5 + (end.y - start.y) * segmentProgress) * cell;
+      const particleX = left + (start.x + (end.x - start.x) * segmentProgress) * cell;
+      const particleY = top + (start.y + (end.y - start.y) * segmentProgress) * cell;
       context.globalAlpha = this.reduceMotion ? 0.82 : 0.65 + (Math.sin(time * 0.009 + particleIndex) + 1) * 0.17;
       context.fillStyle = "#f4ffff";
       context.shadowColor = color;
