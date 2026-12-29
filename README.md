@@ -2,6 +2,8 @@
 
 A dependency-free 2D laser-routing puzzle built with HTML, CSS, and the Canvas 2D API.
 
+The launch screen features an animated particle field, a laser-route illustration, and a transition into the puzzle. Motion effects respect the system reduced-motion preference.
+
 ## Run
 
 Open `index.html` in a modern browser. If your browser restricts JavaScript modules on local files, serve this folder with any static HTTP server and open the resulting local URL.

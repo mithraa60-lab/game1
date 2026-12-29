@@ -9,15 +9,28 @@ const COLORS = {
 };
 
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, particleCanvas) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
+    this.particleCanvas = particleCanvas;
+    this.particleContext = particleCanvas.getContext("2d");
     this.width = 0;
     this.height = 0;
+    this.particleWidth = 0;
+    this.particleHeight = 0;
     this.dpr = 1;
     this.layout = null;
+    this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.particles = Array.from({ length: 92 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      radius: 0.55 + Math.random() * 1.3,
+      drift: 0.003 + Math.random() * 0.01,
+      phase: Math.random() * Math.PI * 2
+    }));
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
+    this.resizeObserver.observe(particleCanvas);
     this.resize();
   }
 
@@ -31,6 +44,12 @@ export class Renderer {
     this.canvas.height = Math.round(this.height * this.dpr);
     this.context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.layout = this.createLayout();
+
+    this.particleWidth = window.innerWidth;
+    this.particleHeight = window.innerHeight;
+    this.particleCanvas.width = Math.round(this.particleWidth * this.dpr);
+    this.particleCanvas.height = Math.round(this.particleHeight * this.dpr);
+    this.particleContext.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
   createLayout() {
@@ -47,6 +66,7 @@ export class Renderer {
   }
 
   render(game, time) {
+    this.drawParticles(time);
     if (!this.layout) return;
     const context = this.context;
     context.clearRect(0, 0, this.width, this.height);
@@ -69,6 +89,42 @@ export class Renderer {
         game.isFinalLevel ? "All sectors are online" : "Receiver connection established"
       );
     }
+  }
+
+  drawParticles(time) {
+    const context = this.particleContext;
+    context.clearRect(0, 0, this.particleWidth, this.particleHeight);
+    const particles = this.particles.map((particle) => {
+      const drift = this.reduceMotion ? 0 : time * particle.drift / 1000;
+      const sway = this.reduceMotion ? 0 : Math.sin(time * 0.00018 + particle.phase) * 0.006;
+      return {
+        x: ((particle.x + sway + 1) % 1) * this.particleWidth,
+        y: ((particle.y + drift) % 1) * this.particleHeight,
+        radius: particle.radius,
+        alpha: this.reduceMotion ? 0.24 : 0.18 + (Math.sin(time * 0.001 + particle.phase) + 1) * 0.11
+      };
+    });
+
+    context.save();
+    for (let index = 0; index < particles.length; index += 1) {
+      const particle = particles[index];
+      for (let nextIndex = index + 1; nextIndex < particles.length; nextIndex += 1) {
+        const next = particles[nextIndex];
+        const distance = Math.hypot(particle.x - next.x, particle.y - next.y);
+        if (distance > 92) continue;
+        context.strokeStyle = `rgba(98, 181, 218, ${(1 - distance / 92) * 0.1})`;
+        context.lineWidth = 0.6;
+        context.beginPath();
+        context.moveTo(particle.x, particle.y);
+        context.lineTo(next.x, next.y);
+        context.stroke();
+      }
+      context.fillStyle = `rgba(164, 221, 247, ${particle.alpha})`;
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 
   drawGrid() {

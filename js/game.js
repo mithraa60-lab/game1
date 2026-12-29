@@ -9,6 +9,7 @@ export class Game {
     this.moves = 0;
     this.selectedMirror = -1;
     this.animationFrame = 0;
+    this.startScreenTimeout = 0;
     this.level = this.copyLevel(LEVELS[this.levelIndex]);
     this.beam = traceBeam(this.level);
     this.bindEvents();
@@ -28,6 +29,11 @@ export class Game {
     this.elements.pause.addEventListener("click", () => this.togglePause());
     this.elements.continue.addEventListener("click", () => this.nextLevel());
     this.elements.canvas.addEventListener("pointerdown", (event) => this.handlePointer(event));
+    this.elements.startScreen.addEventListener("transitionend", (event) => {
+      if (event.target === this.elements.startScreen && event.propertyName === "opacity" && this.state !== "title") {
+        this.hideStartScreen();
+      }
+    });
     window.addEventListener("keydown", (event) => this.handleKey(event));
     window.addEventListener("beforeunload", () => this.destroy(), { once: true });
   }
@@ -124,11 +130,43 @@ export class Game {
   }
 
   updateControls() {
-    this.elements.start.hidden = this.state !== "title";
+    this.elements.app.dataset.state = this.state;
+    const isTitle = this.state === "title";
+    this.elements.topbar.toggleAttribute("inert", isTitle);
+    this.elements.gameShell.toggleAttribute("inert", isTitle);
+    this.elements.topbar.setAttribute("aria-hidden", String(isTitle));
+    this.elements.gameShell.setAttribute("aria-hidden", String(isTitle));
+    this.updateStartScreen(isTitle);
     this.elements.pause.hidden = this.state !== "playing" && this.state !== "paused";
     this.elements.pause.textContent = this.state === "paused" ? "Resume" : "Pause";
     this.elements.continue.hidden = this.state !== "complete" || this.isFinalLevel;
     this.elements.restart.disabled = this.state === "title";
+  }
+
+  updateStartScreen(isTitle) {
+    const screen = this.elements.startScreen;
+    if (isTitle) {
+      window.clearTimeout(this.startScreenTimeout);
+      screen.hidden = false;
+      screen.classList.remove("is-leaving");
+      screen.setAttribute("aria-hidden", "false");
+      this.elements.start.disabled = false;
+      return;
+    }
+
+    if (screen.hidden || screen.classList.contains("is-leaving")) return;
+    screen.classList.add("is-leaving");
+    screen.setAttribute("aria-hidden", "true");
+    this.elements.start.disabled = true;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 20 : 700;
+    this.startScreenTimeout = window.setTimeout(() => this.hideStartScreen(), delay);
+  }
+
+  hideStartScreen() {
+    if (this.state === "title") return;
+    window.clearTimeout(this.startScreenTimeout);
+    this.elements.startScreen.hidden = true;
+    this.elements.pause.focus({ preventScroll: true });
   }
 
   announce(message) {
@@ -142,6 +180,7 @@ export class Game {
 
   destroy() {
     cancelAnimationFrame(this.animationFrame);
+    window.clearTimeout(this.startScreenTimeout);
     this.renderer.destroy();
   }
 }
